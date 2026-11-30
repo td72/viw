@@ -594,7 +594,7 @@ final class TextDocumentView: NSObject, DocumentView, NSTextViewDelegate {
 
     // MARK: - Table of contents
 
-    var headingMotions: Bool { true }
+    var keyScope: KeyScope { tocFocused ? .textTOC : .text }
     /// The headings found in the document, in order (tests).
     var headingTitles: [String] { headings.map(\.title) }
     private var tocFocused: Bool { root.window?.firstResponder === toc.outline }

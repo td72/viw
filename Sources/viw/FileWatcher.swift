@@ -8,8 +8,14 @@ final class FileWatcher {
     private var source: DispatchSourceFileSystemObject?
     private var pending: DispatchWorkItem?
 
-    init(path: String, onChange: @escaping () -> Void) {
+    /// How long to wait before looking again for a file that is not there: short for a
+    /// document mid-save, longer for a file that may never exist (the config).
+    private let retryInterval: TimeInterval
+    private var sawMissing = false
+
+    init(path: String, retryInterval: TimeInterval = 0.3, onChange: @escaping () -> Void) {
         self.path = path
+        self.retryInterval = retryInterval
         self.onChange = onChange
         start()
     }
@@ -19,10 +25,14 @@ final class FileWatcher {
     private func start() {
         let fd = open(path, O_EVTONLY)
         guard fd >= 0 else {
-            // File missing (mid atomic save?) — retry shortly.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.start() }
+            sawMissing = true
+            // File missing (mid atomic save, or not created yet) — look again shortly.
+            DispatchQueue.main.asyncAfter(deadline: .now() + retryInterval) { [weak self] in self?.start() }
             return
         }
+        // A file that turns up where there was none is a change too (a config just created).
+        if sawMissing { debounce() }
+        sawMissing = false
         let src = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd,
             eventMask: [.write, .extend, .delete, .rename, .attrib],

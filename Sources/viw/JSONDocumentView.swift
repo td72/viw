@@ -46,6 +46,7 @@ final class JSONDocumentView: NSObject, DocumentView, NSOutlineViewDataSource, N
         set { outline.commands = newValue }
     }
     var helpSections: [KeyHelp.Section] { [KeyHelp.json] }
+    var keyScope: KeyScope { .json }
 
     var status: String? {
         guard let tree else { return nil }
@@ -508,12 +509,6 @@ final class JSONDocumentView: NSObject, DocumentView, NSOutlineViewDataSource, N
         let siblings = node.parent?.children ?? top
         guard let i = siblings.firstIndex(where: { $0 === node }) else { return }
         select(siblings[max(0, min(siblings.count - 1, i + n))])
-    }
-
-    /// Space folds / unfolds too (as in jless), so it never pages here: `⌃f` / `⌃b` do.
-    func togglePlayback() -> Bool {
-        switchPane()
-        return true
     }
 
     func toggleDetail() {

@@ -70,6 +70,7 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
     var onOpenFile: ((URL) -> Void)?
     var onStatusChange: (() -> Void)?
     var helpSections: [KeyHelp.Section] { [KeyHelp.table, KeyHelp.tableVisual, KeyHelp.tablePane] + (book == nil ? [] : [KeyHelp.sheets]) }
+    var keyScope: KeyScope { visual != nil ? .tableVisual : .table }
     var commands: ViewerCommands? {
         get { table.commands }
         set {
@@ -1131,6 +1132,8 @@ final class PaneCommands: ViewerCommands {
         self.lineHeight = lineHeight
         self.forward = forward
     }
+
+    var keyScope: KeyScope { .tablePane }
 
     private var clip: NSClipView { scrollView.contentView }
     private var maxY: CGFloat { max(0, (scrollView.documentView?.frame.height ?? 0) - clip.bounds.height) }

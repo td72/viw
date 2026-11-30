@@ -1,5 +1,5 @@
 # viw configuration — copy to ~/.config/viw/config.toml
-# All keys are optional. Edit and press `r` in viw to apply.
+# All settings are optional. The file is applied as soon as it is saved; `viw --check-config` checks it.
 
 # font = "Hiragino Sans"        # body / heading font family (default: system font, SF)
 # code_font = "JetBrains Mono"  # code font family (default: SF Mono)
@@ -10,3 +10,24 @@
 # pdf_mode = "scroll"         # PDF: "scroll" (continuous, default) or "page" (one page at a time; p toggles)
 # toc = "closed"              # Markdown table of contents: "closed" (default) or "open" (t toggles and is remembered)
 # close_empty = "window"      # q / ⌘W on a window with no tabs: "window" (close it, default), "keep" (leave it open), "quit" (quit viw)
+
+# Keys: the key on the left, the action on the right (`viw --actions` lists them, `viw --keys`
+# prints every key in force). Only what is written here overrides the defaults.
+#
+# [keys]                      # every view
+# x = "close-tab"
+# ctrl-e = "none"             # take a default away (modifiers: cmd- ctrl- alt- shift-)
+# cmd-k = "reload"            # a ⌘ key for a menu action is that menu item's shortcut
+#
+# [keys.text]                 # one view (text, table, json, archive, pdf, image, diagram, media)
+# T = "toggle-toc"
+#
+# [keys.table.visual]         # a state of a view (text.toc, table.visual, table.pane, pdf.overview)
+# M = "copy-markdown"
+#
+# [keys.help]                 # the ? overlay; also [keys.empty] and [keys.menu]
+# x = "close"
+#
+# [keys.s]                    # a key prefix (not a section name): `s` alone is freed, and
+# s = "sort"                  #   ss sorts,
+# v = "visual-cells"          #   sv starts a visual selection

@@ -29,17 +29,19 @@ struct Theme {
     static func load() -> Theme {
         var t = Theme()
         let c = Config.load()
-        t.defaultSize = c.size ?? 16
+        t.defaultSize = c.size ?? t.defaultSize
         t.baseSize = t.defaultSize
         t.bodyFamily = c.font.flatMap { NSFont(name: $0, size: 12) != nil ? $0 : nil }
         t.codeFamily = c.codeFont.flatMap { NSFont(name: $0, size: 12) != nil ? $0 : nil }
         if let f = c.font, t.bodyFamily == nil { warn("font \"\(f)\" not found, using the system font") }
         if let f = c.codeFont, t.codeFamily == nil { warn("code_font \"\(f)\" not found, using SF Mono") }
-        t.codeScale = c.codeScale ?? 0.85
-        t.maxWidth = c.maxWidth ?? 948
-        t.detailPaneOnRight = (UserDefaults.standard.string(forKey: Theme.detailPaneKey) ?? c.detailPane) != "bottom"
-        t.pdfContinuous = (UserDefaults.standard.string(forKey: Theme.pdfModeKey) ?? c.pdfMode) != "page"
-        t.tocOpen = (UserDefaults.standard.string(forKey: Theme.tocKey) ?? c.toc) == "open"
+        t.codeScale = c.codeScale ?? t.codeScale
+        t.maxWidth = c.maxWidth ?? t.maxWidth
+        // What a key switched at runtime is remembered, and wins over the config.
+        func remembered<T: ConfigChoice>(_ key: String) -> T? { UserDefaults.standard.string(forKey: key).flatMap(T.init(rawValue:)) }
+        t.detailPaneOnRight = (remembered(Theme.detailPaneKey) ?? c.detailPane ?? .standard) == Config.DetailPane.right
+        t.pdfContinuous = (remembered(Theme.pdfModeKey) ?? c.pdfMode ?? .standard) == Config.PDFMode.scroll
+        t.tocOpen = (remembered(Theme.tocKey) ?? c.toc ?? .standard) == Config.TOC.open
         var saved = UserDefaults.standard.double(forKey: defaultsKey)
         if saved == 0 { saved = UserDefaults.standard.double(forKey: "mdv.baseSize") } // pre-rename key
         if saved >= 8, saved <= 48 { t.baseSize = CGFloat(saved) }
@@ -48,12 +50,12 @@ struct Theme {
 
     func save() {
         UserDefaults.standard.set(Double(baseSize), forKey: Theme.defaultsKey)
-        UserDefaults.standard.set(detailPaneOnRight ? "right" : "bottom", forKey: Theme.detailPaneKey)
-        UserDefaults.standard.set(pdfContinuous ? "scroll" : "page", forKey: Theme.pdfModeKey)
+        UserDefaults.standard.set((detailPaneOnRight ? Config.DetailPane.right : .bottom).rawValue, forKey: Theme.detailPaneKey)
+        UserDefaults.standard.set((pdfContinuous ? Config.PDFMode.scroll : .page).rawValue, forKey: Theme.pdfModeKey)
     }
 
     static func saveTOC(open: Bool) {
-        UserDefaults.standard.set(open ? "open" : "closed", forKey: tocKey)
+        UserDefaults.standard.set((open ? Config.TOC.open : .closed).rawValue, forKey: tocKey)
     }
 
     private static var warned: Set<String> = []
