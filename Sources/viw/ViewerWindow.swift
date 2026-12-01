@@ -173,7 +173,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
     @objc func toggleHelp(_ sender: Any?) {
         if help != nil { dismissHelp(); return }
         guard let content = window?.contentView else { return }
-        let overlay = HelpOverlay(title: "Keys — \(current?.title ?? "viw")", sections: KeyHelp.common, viewSections: current?.helpSections ?? [])
+        let overlay = HelpOverlay(title: "Keys — \(current?.title ?? "viw")", sections: current == nil ? [] : KeyHelp.common,
+                                  viewSections: current?.helpSections ?? [KeyHelp.emptyWindow], scope: current?.keyScope.view ?? .all)
         overlay.frame = content.bounds
         overlay.onClose = { [weak self] in self?.dismissHelp() }
         content.addSubview(overlay)
@@ -188,6 +189,23 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
         if let current { current.focus() } else { window?.makeFirstResponder(empty) }
     }
 
+    // MARK: - Config
+
+    /// The config file was saved: every tab picks up the settings, and an open help its keys.
+    func configDidChange() {
+        documents.forEach { $0.load() }
+        if help != nil {
+            dismissHelp()
+            toggleHelp(nil)
+        }
+        if documents.isEmpty { empty.closeHint = Self.closeEmptyHint(Config.load().closeEmpty) }
+    }
+
+    func toast(_ message: String, detail: String?) {
+        guard let content = window?.contentView else { return }
+        Toast.show(in: content, message, detail: detail)
+    }
+
     // MARK: - NSWindowDelegate
 
     /// ⌘W / `q`: close the tab, or the window when it is already empty. The red button and
@@ -195,18 +213,18 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
     @objc func closeTab(_ sender: Any?) {
         if let doc = current { close(doc); return }
         // No tabs: `close_empty` in the config decides.
-        switch Config.load().closeEmpty {
-        case "keep": break
-        case "quit": NSApp.terminate(nil)
-        default: window?.performClose(nil)
+        switch Config.load().closeEmpty ?? .standard {
+        case .keep: break
+        case .quit: NSApp.terminate(nil)
+        case .window: window?.performClose(nil)
         }
     }
 
-    private static func closeEmptyHint(_ mode: String?) -> String {
-        switch mode {
-        case "keep": return "? shows the keys; this window stays (⌘⇧W closes it)."
-        case "quit": return "? shows the keys, q quits viw."
-        default: return "? shows the keys, q closes the window."
+    private static func closeEmptyHint(_ mode: Config.CloseEmpty?) -> String {
+        switch mode ?? .standard {
+        case .keep: return "? shows the keys; this window stays (⌘⇧W closes it)."
+        case .quit: return "? shows the keys, q quits viw."
+        case .window: return "? shows the keys, q closes the window."
         }
     }
 
@@ -330,15 +348,20 @@ final class EmptyView: NSView {
         text.draw(with: NSRect(x: 20, y: ((bounds.height - size.height) / 2).rounded(), width: bounds.width - 40, height: size.height), options: [.usesLineFragmentOrigin])
     }
 
+    private var keys = VimKeyMap()
+
+    /// `[keys.empty]`: there is no document to take the rest.
     override func keyDown(with event: NSEvent) {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard !flags.contains(.command) else { return super.keyDown(with: event) }
-        switch event.charactersIgnoringModifiers ?? "" {
-        case "o": onOpen?()
-        case "?": onHelp?()
-        case "q": onClose?()
-        default: break
+        let handled = keys.handle(event, scope: .empty) { [self] action, _ in
+            switch action {
+            case .open: onOpen?()
+            case .help: onHelp?()
+            case .closeTab: onClose?()
+            default: return false
+            }
+            return true
         }
+        if !handled { super.keyDown(with: event) }
     }
 }
 

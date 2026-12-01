@@ -164,6 +164,7 @@ final class PDFDocumentView: NSObject, DocumentView, NSSearchFieldDelegate {
 
     func focus() { root.window?.makeFirstResponder(pdfView) }
     var helpSections: [KeyHelp.Section] { [KeyHelp.pdf] }
+    var keyScope: KeyScope { .pdf }
 
     // MARK: - Loading
 
@@ -453,6 +454,8 @@ final class OverviewCommands: ViewerCommands {
     private weak var grid: PDFOverviewGrid?
     private let forward: ViewerCommands
     init(grid: PDFOverviewGrid, forward: ViewerCommands) { self.grid = grid; self.forward = forward }
+
+    var keyScope: KeyScope { .pdfOverview }
 
     func scrollLines(_ n: Int) { grid.map { $0.move(n * $0.columns) } }
     func scrollHalfPages(_ n: Int) { grid.map { $0.move(n * $0.columns * 3) } }

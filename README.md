@@ -279,8 +279,9 @@ AeroSpace-style `⌥hjkl` bindings are untouched.
 
 ## Configuration
 
-Optional, read from `~/.config/viw/config.toml` (`$XDG_CONFIG_HOME` is honored, `VIW_CONFIG=path` overrides).
-Press `r` after editing it to apply. See [`examples/config.toml`](examples/config.toml).
+Optional, read from `~/.config/viw/config.toml` (`$XDG_CONFIG_HOME` is honored, `VIW_CONFIG=path` overrides). The
+file is applied the moment it is saved — to every open window and tab, the menu bar and an open `?` help — so there
+is nothing to restart or reload. See [`examples/config.toml`](examples/config.toml).
 
 ```toml
 font = "Hiragino Sans"        # body / heading font family (default: system font, San Francisco)
@@ -294,7 +295,58 @@ toc = "closed"                # Markdown table of contents: "closed" or "open" (
 close_empty = "window"        # `q` / ⌘W on a window with no tabs: "window" (close it), "keep" (leave it open), "quit" (quit viw)
 ```
 
-Only flat `key = value` lines are parsed (no TOML library is linked). Unknown fonts fall back to the defaults with a warning on stderr.
+The file is TOML (read with [TOMLDecoder](https://github.com/dduan/TOMLDecoder)), so strings are quoted. A file
+that does not parse is not used at all: what was in force stays, and a toast gives the line. A value that makes no
+sense (an unknown setting, a choice that does not exist, a key that cannot be bound) is left out, said so, and the
+rest applies. `viw --check-config` prints the same complaints and exits non-zero when there are any.
+
+### Keys
+
+Every key can be changed in `[keys]`: the key on the left, the action on the right. Only what is written
+overrides the defaults.
+
+```toml
+[keys]                  # every view
+x = "close-tab"
+"=" = "zoom-in"
+ctrl-e = "none"         # take a default away
+cmd-k = "reload"        # a ⌘ key bound to a menu action becomes that menu item's shortcut
+
+[keys.text]             # one view: wins over [keys] there
+t = "none"
+T = "toggle-toc"
+
+[keys.table.visual]     # a state of a view
+M = "copy-markdown"
+
+[keys.help]             # the ? overlay has its own keys
+x = "close"
+
+[keys.s]                # a key prefix: what is inside continues it
+s = "sort"              # ss
+v = "visual-cells"      # sv
+```
+
+- **Sections**: `[keys]` is shared by all document views. The views are `text`, `table`, `json`, `archive`, `pdf`,
+  `image`, `diagram` and `media`; their states `text.toc` (the contents pane), `table.visual`, `table.pane` (the
+  detail pane) and `pdf.overview`. `help` (the `?` overlay), `empty` (a window with no tabs) and `menu` (the menu
+  bar) stand on their own. A key is looked up in the most specific section first.
+- **Keys**: modifiers are spelled `cmd-` `ctrl-` `alt-` `shift-` (`cmd-shift-r`), so most keys need no quotes; vim's
+  `<C-e>` / `<D-k>` / `<S-Tab>` and the symbols `⌘` `⌃` `⌥` `⇧` are read too. A sequence is written in one go (`gg`,
+  `]]`, `ctrl-ww`); other keys go by name: `<space>` `<enter>` `<esc>` `<tab>` `<up>` `<down>` `<left>` `<right>`
+  `<home>` `<end>` `<pageup>` `<pagedown>` `<backspace>` `<delete>`. A capital letter is the key with Shift.
+- **Prefixes**: a table under `[keys]` (or under a view's section, `[keys.text.s]`) whose name is not a section is
+  a key prefix of one or two keys, and its entries continue it. Declaring it frees the key itself: with `[keys.s]`,
+  `s` alone no longer sorts (bind `ss` to `"sort"` to keep it within reach).
+- **Counts** (`5j`, `3gt`, `50G`) work before any key and are not bindings: digits cannot be bound, except `0` alone.
+- **`"none"`** unbinds. A key cannot be bound while another binding of the same section starts with it (`g` and
+  `gg`): set the longer ones to `"none"` first.
+- [`examples/config.default.toml`](examples/config.default.toml) is the defaults written out as a config file
+  (`viw --default-config` prints it): every setting and every key, to copy from.
+- `viw --actions` lists the action names, `viw --keys` every key in force in the form the config takes, and the
+  `?` help, the menu bar and `viw -h` show the keys as they are after your changes.
+
+Not configurable yet: what is typed into a find / filter field (Enter, Esc) and the letters of the link hints.
 
 ## Layout
 
@@ -321,7 +373,8 @@ Only flat `key = value` lines are parsed (no TOML library is linked). Unknown fo
 | `Sources/viw/PPTX.swift` | PowerPoint slides → Markdown (one section per slide: title, bullets, tables, pictures, notes) |
 | `Sources/viw/Notebook.swift` | Jupyter notebook → Markdown (cells, outputs, pictures) |
 | `Sources/viw/RichDocument.swift` | doc / odt / rtf / rtfd through NSAttributedString's importers, restyled for the theme |
-| `Sources/viw/VimKeys.swift` | `ViewerCommands` and the vim key map shared by the text and table views |
+| `Sources/viw/VimKeys.swift` | `ViewerCommands`: what a view can be asked to do |
+| `Sources/viw/KeyBindings.swift` | keys as data: key notation, the actions by name, the default tables per view and state with the config's `[keys]` on top, and `VimKeyMap`, which turns key presses (counts, sequences) into actions |
 | `Sources/viw/KeyHelp.swift` | the key bindings as data (keys as ways × counterparts × sequences, an action and a note) for the `?` overlay, the Help menu and `viw -h`, and the overlay that draws them as key caps |
 | `Sources/viw/Toast.swift` | the short-lived "Copied …" pill |
 | `Sources/viw/SingleInstance.swift` | CFMessagePort hand-off from a second `viw` process to the running one |
@@ -335,8 +388,8 @@ Only flat `key = value` lines are parsed (no TOML library is linked). Unknown fo
 | `Sources/viw/JSONTree.swift` | strict JSON parser into a tree that keeps key order and number spelling; jq paths, previews, array of objects → table |
 | `Sources/viw/JSONDocumentView.swift` | JSON / JSON Lines as a foldable tree (NSOutlineView) with a value pane |
 | `Sources/viw/Theme.swift` | fonts, sizes, dynamic colors and the syntax color palette |
-| `Sources/viw/Config.swift` | `~/.config/viw/config.toml` reader |
-| `Sources/viw/FileWatcher.swift` | kqueue file watcher that survives atomic saves |
+| `Sources/viw/Config.swift` | `~/.config/viw/config.toml` (TOML): settings, `[keys]`, and what is wrong with the file |
+| `Sources/viw/FileWatcher.swift` | kqueue file watcher that survives atomic saves and notices a file that appears later (documents, the config) |
 | `.github/workflows/` | CI: `test.yml` runs the tests on PRs and main, `release.yml` builds the zip for a `v*` tag; `dependabot.yml` bumps the actions weekly and the SwiftPM lock monthly |
 
 Debug helpers: `viw --unzip archive.zip [entry]` lists an archive's entries or writes one to stdout; `viw --xlsx book.xlsx [N | name]`
@@ -351,4 +404,6 @@ highlight-query times and scroll offsets to stderr, `VIW_SNAPSHOT=out.png` rende
 
 MIT. The bundled mermaid.js and the packages inside it keep their own licenses (MIT, ISC, BSD-3-Clause, Apache-2.0,
 and EPL-2.0 for elkjs): see [`Sources/viw/Mermaid/THIRD_PARTY_LICENSES.txt`](Sources/viw/Mermaid/THIRD_PARTY_LICENSES.txt),
-which is also inside `viw.app`.
+which is also inside `viw.app`. viw links [swift-markdown](https://github.com/swiftlang/swift-markdown) (Apache-2.0),
+[CodeEditLanguages](https://github.com/CodeEditApp/CodeEditLanguages) with tree-sitter (MIT) and
+[TOMLDecoder](https://github.com/dduan/TOMLDecoder) (MIT).

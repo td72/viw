@@ -62,7 +62,7 @@ import Testing
 
     @Test func bracketsMoveByHeading() {
         let v = view("# A\n\n\(Self.filler)## B\n\n\(Self.filler)## C\n\n\(Self.filler)## D\n\n\(Self.filler)")
-        #expect(v.headingMotions)
+        #expect(v.keyScope == .text)
         v.moveHeading(1)                    // ]] from the top: past A, which is already in sight, to B
         let b = v.scrollPosition.y
         #expect(b > 0)

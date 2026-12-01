@@ -28,6 +28,7 @@ final class MediaDocumentView: NSObject, DocumentView {
         set { root.commands = newValue }
     }
     var helpSections: [KeyHelp.Section] { [KeyHelp.media] }
+    var keyScope: KeyScope { .media }
 
     var status: String? {
         if let unplayable { return unplayable }

@@ -71,37 +71,128 @@ import Testing
 }
 
 @Suite struct ConfigTests {
-    @Test func parsesFlatToml() {
+    @Test func readsTheSettings() {
         let c = Config.parse("""
         # comment
         font = "Hiragino Sans"   # trailing comment
         code_font = 'JetBrains Mono'
         size = 15
         code-scale = 0.9
-        max_width = 100000
+        Max_Width = 100000
         detail_pane = "Bottom"
         pdf_mode = "sideways"
         close_empty = "keep"
         toc = "Open"
-        [section]
-        ignored = 1
+        colour = "red"
         """)
+        #expect(!c.syntaxError)
         #expect(c.font == "Hiragino Sans")
         #expect(c.codeFont == "JetBrains Mono")
         #expect(c.size == 15)
         #expect(c.codeScale == 0.9)             // `-` and `_` are the same key
-        #expect(c.maxWidth == 10_000)           // clamped
-        #expect(c.detailPane == "bottom")
-        #expect(c.pdfMode == nil)               // unknown value is dropped
-        #expect(c.closeEmpty == "keep")
-        #expect(c.toc == "open")
-        #expect(Config.parse("toc = sideways").toc == nil)
+        #expect(c.maxWidth == 10_000)           // any case; clamped
+        #expect(c.detailPane == .bottom)
+        #expect(c.pdfMode == nil)               // a value that is not a choice is dropped …
+        #expect(c.closeEmpty == .keep)
+        #expect(c.toc == .open)
+        #expect(c.problems == [                 // … and said so, as is a setting that does not exist
+            "colour: no such setting",
+            "pdf_mode: \"sideways\" is not one of \"scroll\", \"page\"",
+        ])
     }
 
-    @Test func emptyAndOdd() {
-        let c = Config.parse("font = \"\"\nsize = big\nfont = \"a # not a comment\"\n")
-        #expect(c.font == "a # not a comment")
-        #expect(c.size == nil)
+    @Test func oddValues() {
+        let c = Config.parse("font = \"\"\nsize = \"14\"\ncode_scale = true\n")
+        #expect(c.font == nil)                  // empty: the default
+        #expect(c.size == 14)                   // a number in quotes is still a number
+        #expect(c.codeScale == nil)
+        #expect(c.problems == ["code_scale: must be a number"])
+        #expect(Config.parse("").problems.isEmpty)
+    }
+
+    @Test func aFileThatIsNotTOMLIsNotUsed() {
+        for text in ["size = 15\n[keys\n", "size = 15\nsize = 16\n", "size = \n", "font = \"unterminated\n"] {
+            let c = Config.parse(text)
+            #expect(c.syntaxError, "\(text)")
+            #expect(c.size == nil)              // nothing of it, not even the good lines
+            #expect(c.problems.count == 1 && c.problems[0].contains("Line"), "\(c.problems)")
+        }
+    }
+
+    @Test func keysAndTheirSections() {
+        let c = Config.parse("""
+        [keys]
+        "=" = "zoom-in"
+        "#" = "find"
+        "\\"" = "copy"
+        x = "close-tab"
+        "⌃e" = "none"
+
+        [keys.text]
+        "]]" = "next-heading"
+
+        [keys.table.visual]
+        m = "copy-markdown"
+
+        [keys.table]
+        s = 3
+        """)
+        #expect(!c.syntaxError)
+        func bindings(_ scope: KeyScope) -> [String] { (c.keys[scope] ?? []).map { "\($0.key)=\($0.action)" }.sorted() }
+        #expect(bindings(.all) == ["\"=copy", "#=find", "==zoom-in", "x=close-tab", "⌃e=none"])
+        #expect(bindings(.text) == ["]]=next-heading"])
+        #expect(bindings(.tableVisual) == ["m=copy-markdown"])
+        #expect(c.problems == ["[keys.table] \"s\": the action must be a string"])
+        #expect(c.keyPrefixes.isEmpty)
+        // Dotted keys and inline tables are the same thing to TOML.
+        let dotted = Config.parse("keys.text.t = \"toggle-toc\"\nkeys.json = { p = \"none\" }\n")
+        #expect(dotted.keys[.text]?.first?.action == "toggle-toc")
+        #expect(dotted.keys[.json]?.first?.action == "none")
+    }
+
+    @Test func theDefaultsWrittenOutChangeNothing() throws {
+        let c = Config.parse(Config.defaultText)
+        #expect(!c.syntaxError && c.problems.isEmpty, "\(c.problems)")
+        let theme = Theme()
+        #expect(c.size == theme.defaultSize && c.codeScale == theme.codeScale && c.maxWidth == theme.maxWidth)
+        let written = KeyBindings(overrides: c.keys, prefixes: c.keyPrefixes), defaults = KeyBindings(overrides: [:])
+        #expect(written.problems.isEmpty, "\(written.problems)")
+        #expect(written.toml == defaults.toml)
+        // examples/config.default.toml is that text: `viw --default-config > examples/config.default.toml` after changing a default.
+        let example = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("examples/config.default.toml")
+        #expect(try String(contentsOf: example, encoding: .utf8) == Config.defaultText)
+    }
+
+    @Test func aTableThatIsNotASectionIsAKeyPrefix() {
+        let c = Config.parse("""
+        [keys.s]
+        s = "sort"
+        v = "visual-cells"
+        "<space>" = "find"
+
+        [keys."⌃x"]
+        k = "close-tab"
+
+        [keys.text.g]
+        h = "go-top"
+
+        [keys.g.x]
+        y = "copy"
+
+        [keys.txt]
+        a = "help"
+        """)
+        #expect(!c.syntaxError)
+        func bindings(_ scope: KeyScope) -> [String] { (c.keys[scope] ?? []).map { "\($0.key)=\($0.action)" }.sorted() }
+        #expect(bindings(.all) == ["gxy=copy", "s<space>=find", "ss=sort", "sv=visual-cells", "⌃xk=close-tab"])
+        #expect(bindings(.text) == ["gh=go-top"])
+        #expect(c.keyPrefixes[.all]?.sorted() == ["g", "gx", "s", "⌃x"])
+        #expect(c.keyPrefixes[.text] == ["g"])
+        // Three keys are no prefix: a section name gone wrong, and its bindings are not guessed at.
+        #expect(c.problems.count == 1 && c.problems[0].hasPrefix("[keys] \"txt\": not a section"))
+        // A key cannot be a binding and a prefix at once: TOML itself refuses.
+        #expect(Config.parse("[keys]\ns = \"sort\"\n[keys.s]\nv = \"copy\"\n").syntaxError)
     }
 }
 

@@ -157,8 +157,9 @@ protocol DocumentView: AnyObject {
     /// The fold keys and `J` / `K`, where the view is a tree that folds (JSON).
     func fold(_ action: FoldAction)
     func moveSibling(_ n: Int)
+    /// The view's table of keys, with its state: `text.toc`, `table.visual` (see `KeyBindings`).
+    var keyScope: KeyScope { get }
     /// `]]` / `[[` between headings, where the view has them (text).
-    var headingMotions: Bool { get }
     func moveHeading(_ n: Int)
     /// `.`: show / hide a detail pane, where the view has one.
     func toggleDetail()
@@ -207,7 +208,7 @@ extension DocumentView {
     func copyColumn() {}
     func fold(_ action: FoldAction) {}
     func moveSibling(_ n: Int) {}
-    var headingMotions: Bool { false }
+    var keyScope: KeyScope { .all }
     func moveHeading(_ n: Int) {}
     var helpSections: [KeyHelp.Section] { [] }
     func togglePlayback() -> Bool { false }
@@ -311,7 +312,7 @@ final class DocumentController: NSObject, ViewerCommands {
     // MARK: - Loading
 
     func load(preserveScroll: Bool = true) {
-        theme = Theme.load() // re-read config on every (re)load so `r` picks up edits
+        theme = Theme.load() // the config in force (re-read when its file is saved) with the remembered zoom on top
         let wanted = wantedViewType()
         if type(of: documentView) != wanted {
             if kind.isJSON { parkedViews[ObjectIdentifier(type(of: documentView))] = documentView }
@@ -418,7 +419,7 @@ final class DocumentController: NSObject, ViewerCommands {
     func copyColumn() { documentView.copyColumn() }
     func fold(_ action: FoldAction) { documentView.fold(action) }
     func moveSibling(_ n: Int) { documentView.moveSibling(n) }
-    var headingMotions: Bool { documentView.headingMotions }
+    var keyScope: KeyScope { documentView.keyScope }
     func moveHeading(_ n: Int) { documentView.moveHeading(n) }
     func clearSelection() { documentView.clearSelection() }
     func toggleDetail() { documentView.toggleDetail() }

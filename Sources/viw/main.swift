@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        startConfig() // before the menu: its shortcuts come from the config
         buildMenu()
         if ProcessInfo.processInfo.environment["VIW_SNAPSHOT"] == nil {
             listener = SingleInstance.Listener { [weak self] req in self?.handle(req) }
@@ -100,73 +101,117 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Menu
 
+    /// The menu bar. A shortcut is whatever the key tables bind to the item's action
+    /// (`[keys.menu]`, or a ⌘ key in `[keys]`), so it is built again when the config changes.
     private func buildMenu() {
+        let bindings = KeyBindings.shared
+        @discardableResult
+        func add(_ menu: NSMenu, _ title: String, _ selector: Selector?, _ action: KeyAction? = nil) -> NSMenuItem {
+            let item = menu.addItem(withTitle: title, action: selector, keyEquivalent: "")
+            if let stroke = action.flatMap(bindings.menuKey(for:)) {
+                (item.keyEquivalent, item.keyEquivalentModifierMask) = stroke.menuKeyEquivalent
+            }
+            return item
+        }
         let main = NSMenu()
 
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "About viw", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        add(appMenu, "About viw", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide viw", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Quit viw", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        add(appMenu, "Hide viw", #selector(NSApplication.hide(_:)), .hide)
+        add(appMenu, "Quit viw", #selector(NSApplication.terminate(_:)), .quit)
         main.addItem(submenu(appMenu, title: "viw"))
 
         let file = NSMenu(title: "File")
-        file.addItem(withTitle: "New Window", action: #selector(ViewerWindowController.newWindow(_:)), keyEquivalent: "n")
-        file.addItem(withTitle: "New Tab…", action: #selector(showOpenPanel), keyEquivalent: "t")
-        file.addItem(withTitle: "Open…", action: #selector(showOpenPanel), keyEquivalent: "o")
-        file.addItem(withTitle: "Reload", action: #selector(ViewerWindowController.reloadDocument(_:)), keyEquivalent: "r")
-        file.addItem(withTitle: "Reveal in Finder", action: #selector(ViewerWindowController.revealInFinder(_:)), keyEquivalent: "R")
+        add(file, "New Window", #selector(ViewerWindowController.newWindow(_:)), .newWindow)
+        add(file, "New Tab…", #selector(showOpenPanel), .newTab)
+        add(file, "Open…", #selector(showOpenPanel), .open)
+        add(file, "Reload", #selector(ViewerWindowController.reloadDocument(_:)), .reload)
+        add(file, "Reveal in Finder", #selector(ViewerWindowController.revealInFinder(_:)), .revealInFinder)
         file.addItem(.separator())
-        file.addItem(withTitle: "Close Tab", action: #selector(ViewerWindowController.closeTab(_:)), keyEquivalent: "w")
-        file.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "W")
+        add(file, "Close Tab", #selector(ViewerWindowController.closeTab(_:)), .closeTab)
+        add(file, "Close Window", #selector(NSWindow.performClose(_:)), .closeWindow)
         main.addItem(submenu(file, title: "File"))
 
         let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        add(edit, "Copy", #selector(NSText.copy(_:)), .copy)
+        add(edit, "Select All", #selector(NSText.selectAll(_:)), .selectAll)
         edit.addItem(.separator())
-        for (title, key, action) in [
-            ("Find…", "f", NSTextFinder.Action.showFindInterface),
-            ("Find Next", "g", .nextMatch),
-            ("Find Previous", "G", .previousMatch),
-            ("Use Selection for Find", "e", .setSearchString),
+        for (title, name, action) in [
+            ("Find…", KeyAction.findBar, NSTextFinder.Action.showFindInterface),
+            ("Find Next", .findNext, .nextMatch),
+            ("Find Previous", .findPrevious, .previousMatch),
+            ("Use Selection for Find", .useSelectionForFind, .setSearchString),
         ] {
-            let item = edit.addItem(withTitle: title, action: #selector(NSTextView.performTextFinderAction(_:)), keyEquivalent: key)
-            item.tag = action.rawValue
+            add(edit, title, #selector(NSTextView.performTextFinderAction(_:)), name).tag = action.rawValue
         }
         main.addItem(submenu(edit, title: "Edit"))
 
         let view = NSMenu(title: "View")
-        view.addItem(withTitle: "Zoom In", action: #selector(ViewerWindowController.zoomIn(_:)), keyEquivalent: "+")
-        view.addItem(withTitle: "Zoom Out", action: #selector(ViewerWindowController.zoomOut(_:)), keyEquivalent: "-")
-        view.addItem(withTitle: "Actual Size", action: #selector(ViewerWindowController.actualSize(_:)), keyEquivalent: "0")
+        add(view, "Zoom In", #selector(ViewerWindowController.zoomIn(_:)), .zoomIn)
+        add(view, "Zoom Out", #selector(ViewerWindowController.zoomOut(_:)), .zoomOut)
+        add(view, "Actual Size", #selector(ViewerWindowController.actualSize(_:)), .zoomReset)
         view.addItem(.separator())
-        view.addItem(withTitle: "Detail Pane: Right / Bottom", action: #selector(ViewerWindowController.togglePanePosition(_:)), keyEquivalent: "D")
-        view.addItem(withTitle: "PDF: Page / Scroll View", action: #selector(ViewerWindowController.togglePageMode(_:)), keyEquivalent: "P")
-        view.addItem(withTitle: "PDF: Page Overview", action: #selector(ViewerWindowController.toggleThumbnails(_:)), keyEquivalent: "T")
+        add(view, "Detail Pane: Right / Bottom", #selector(ViewerWindowController.togglePanePosition(_:)), .panePosition)
+        add(view, "PDF: Page / Scroll View", #selector(ViewerWindowController.togglePageMode(_:)), .pageMode)
+        add(view, "PDF: Page Overview", #selector(ViewerWindowController.toggleThumbnails(_:)), .overview)
         view.addItem(NSMenuItem.separator())
-        view.addItem(withTitle: "Next Sheet", action: #selector(ViewerWindowController.selectNextSheet(_:)), keyEquivalent: "]")
-        view.addItem(withTitle: "Previous Sheet", action: #selector(ViewerWindowController.selectPreviousSheet(_:)), keyEquivalent: "[")
+        add(view, "Next Sheet", #selector(ViewerWindowController.selectNextSheet(_:)), .nextSheet)
+        add(view, "Previous Sheet", #selector(ViewerWindowController.selectPreviousSheet(_:)), .previousSheet)
         view.addItem(.separator())
-        view.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
-            .keyEquivalentModifierMask = [.command, .control]
+        add(view, "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), .fullScreen)
         main.addItem(submenu(view, title: "View"))
 
         let windowMenu = NSMenu(title: "Window")
-        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        add(windowMenu, "Minimize", #selector(NSWindow.performMiniaturize(_:)), .minimize)
+        add(windowMenu, "Zoom", #selector(NSWindow.performZoom(_:)))
         windowMenu.addItem(.separator())
-        windowMenu.addItem(withTitle: "Show Next Tab", action: #selector(ViewerWindowController.selectNextTab(_:)), keyEquivalent: "}")
-        windowMenu.addItem(withTitle: "Show Previous Tab", action: #selector(ViewerWindowController.selectPreviousTab(_:)), keyEquivalent: "{")
+        add(windowMenu, "Show Next Tab", #selector(ViewerWindowController.selectNextTab(_:)), .nextTab)
+        add(windowMenu, "Show Previous Tab", #selector(ViewerWindowController.selectPreviousTab(_:)), .previousTab)
         main.addItem(submenu(windowMenu, title: "Window"))
         NSApp.windowsMenu = windowMenu
 
         let help = NSMenu(title: "Help")
-        help.addItem(withTitle: "Keyboard Shortcuts", action: #selector(ViewerWindowController.toggleHelp(_:)), keyEquivalent: "/")
+        add(help, "Keyboard Shortcuts", #selector(ViewerWindowController.toggleHelp(_:)), .help)
         main.addItem(submenu(help, title: "Help"))
         NSApp.helpMenu = help
 
         NSApp.mainMenu = main
+    }
+
+    // MARK: - Config
+
+    private var configWatcher: FileWatcher?
+
+    /// Read the config at launch, say what is wrong with it, and from then on apply the
+    /// file whenever it is saved (or created): no restart, no reload key.
+    private func startConfig() {
+        report(Config.load().problems, reloaded: false)
+        guard ProcessInfo.processInfo.environment["VIW_SNAPSHOT"] == nil else { return }
+        configWatcher = FileWatcher(path: Config.path.path, retryInterval: 2) { [weak self] in self?.configChanged() }
+    }
+
+    private func configChanged() {
+        let config = Config.reload()
+        if !config.syntaxError { // a file that does not parse leaves everything as it was
+            buildMenu()
+            controllers.forEach { $0.configDidChange() }
+        }
+        report(config.problems, reloaded: true)
+    }
+
+    /// Problems go to stderr and, once a window is up, into a toast in each.
+    private func report(_ problems: [String], reloaded: Bool) {
+        for p in problems { FileHandle.standardError.write("viw: \(Config.path.path): \(p)\n".data(using: .utf8)!) }
+        let message: String, detail: String?
+        if problems.isEmpty {
+            guard reloaded else { return }
+            (message, detail) = ("Config reloaded", nil)
+        } else {
+            (message, detail) = ("Config: \(problems.count) \(problems.count == 1 ? "problem" : "problems")", problems.prefix(4).joined(separator: "\n"))
+        }
+        // At launch the windows are not there yet: one turn of the run loop later they are.
+        DispatchQueue.main.async { [self] in controllers.forEach { $0.toast(message, detail: detail) } }
     }
 
     private func submenu(_ menu: NSMenu, title: String) -> NSMenuItem {
@@ -194,6 +239,37 @@ if args.first == "--version" {
     print("viw \(info?["CFBundleShortVersionString"] as? String ?? "dev")" + ((info?["CFBundleVersion"] as? String).map { " (\($0))" } ?? ""))
     exit(0)
 }
+// `viw --check-config`: what is wrong with the config file (nothing: exit 0).
+if args.first == "--check-config" {
+    let config = Config.reload()
+    for p in config.problems { print("\(Config.path.path): \(p)") }
+    if config.problems.isEmpty { print("\(Config.path.path): ok" + (FileManager.default.fileExists(atPath: Config.path.path) ? "" : " (no file: defaults)")) }
+    exit(config.problems.isEmpty ? 0 : 1)
+}
+// `viw --keys`: every key in force (the defaults with the config on top), as the config writes them.
+if args.first == "--keys" {
+    _ = Config.load()
+    print(KeyBindings.shared.toml, terminator: "")
+    exit(0)
+}
+// `viw --default-config`: the defaults as a config file (whatever the user's own config says).
+if args.first == "--default-config" {
+    print(Config.defaultText, terminator: "")
+    exit(0)
+}
+// `viw --actions`: the action names a key can be bound to.
+if args.first == "--actions" {
+    func list(_ title: String, _ scope: KeyScope, except: Set<KeyAction> = []) {
+        print(title)
+        for a in KeyAction.allCases.filter({ $0.isValid(in: scope) && !except.contains($0) }).map(\.rawValue).sorted() { print("  \(a)") }
+    }
+    list("document views ([keys], [keys.text], [keys.table], …):", .all)
+    list("\nmenu bar ([keys.menu], or a ⌘ key in [keys]), besides the above:", .menu, except: Set(KeyAction.allCases.filter { $0.isValid(in: .all) }))
+    list("\nhelp overlay ([keys.help]):", .help)
+    list("\nempty window ([keys.empty]):", .empty)
+    print("\n\"\(KeyBindings.unbind)\" unbinds a key.")
+    exit(0)
+}
 if args.contains("-h") || args.contains("--help") {
     print("""
     viw — vim-keyed viewer (markdown, code, JSON, CSV, xlsx, PDF, images, draw.io)
@@ -202,6 +278,10 @@ if args.contains("-h") || args.contains("--help") {
            cat FILE | viw        read markdown from stdin
            viw --set-default     make viw the default app for its file types (or: --set-default md csv)
            viw --version         print the version
+           viw --check-config    check the config file (~/.config/viw/config.toml)
+           viw --keys            list every key in force, as the config writes them
+           viw --actions         list the actions a key can be bound to
+           viw --default-config  print the defaults as a config file
 
     keys (`?` in the app shows the ones for the current view):
 
