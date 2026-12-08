@@ -855,8 +855,25 @@ final class TextDocumentView: NSObject, DocumentView, NSTextViewDelegate {
         setTOC(open: !tocOpen, takeFocus: false)
     }
 
-    /// Enter / `i` / `⌃w w`: from the text into the pane (opening it); in the pane, Enter goes
-    /// to the heading.
+    /// `⌃w` + `w` / `p`: between the text and the contents pane (opening it if it is closed).
+    /// `⌃w` + a direction: the pane when it lies that way, the text when it lies the other
+    /// way. Only the keyboard moves: leaving the pane this way does not go to a heading.
+    func focusPane(_ direction: PaneDirection) {
+        guard !headings.isEmpty else { return }
+        let inPane = tocFocused
+        switch direction {
+        case .next, .previous:
+            if inPane { focus() } else if tocOpen { enterTOC() } else { setTOC(open: true, takeFocus: true) }
+        case .left, .right, .up, .down:
+            guard tocShown else { return }
+            let towardsPane: PaneDirection = toc.onRight ? .right : .down
+            let towardsText: PaneDirection = toc.onRight ? .left : .up
+            if direction == towardsPane, !inPane { enterTOC() } else if direction == towardsText, inPane { focus() }
+        }
+    }
+
+    /// Enter / `i`: from the text into the pane (opening it); in the pane, Enter goes to the
+    /// heading.
     func switchPane() {
         if tocFocused {
             if let h = toc.selected { pick(h) } else { focus() }

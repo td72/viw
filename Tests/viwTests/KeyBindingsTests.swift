@@ -101,7 +101,8 @@ import Testing
     @Test func sequences() {
         #expect(type("g t 3 g t g T") == ["tab-offset 1", "tab-index 2", "tab-offset -1"])
         #expect(type("z a z o z c z R 2 z R z M") == ["fold toggle", "fold open", "fold close", "fold openAll(depth: nil)", "fold openAll(depth: Optional(2))", "fold closeAll"])
-        #expect(type("⌃w w ⌃w ⌃w ⌃w l") == ["switch-pane", "switch-pane", "switch-pane"])
+        #expect(type("⌃w w ⌃w ⌃w ⌃w p") == ["focus next", "focus next", "focus previous"])
+        #expect(type("⌃w h ⌃w j ⌃w k ⌃w l ⌃w ⌃l") == ["focus left", "focus down", "focus up", "focus right", "focus right"])
         #expect(type("g j") == ["lines 1"])                               // a stray key after `g` acts on its own …
         #expect(type("5 g j") == ["lines 5"])                             // … with the count
         #expect(type("z j j") == ["lines 1"])                             // … but `z` and `⌃w` swallow it

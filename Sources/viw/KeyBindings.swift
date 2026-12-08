@@ -365,6 +365,12 @@ enum KeyAction: String, CaseIterable {
     case visualColumns = "visual-columns"
     case clear
     case switchPane = "switch-pane"
+    case focusNext = "focus-next"
+    case focusPrevious = "focus-previous"
+    case focusLeft = "focus-left"
+    case focusRight = "focus-right"
+    case focusUp = "focus-up"
+    case focusDown = "focus-down"
     case togglePane = "toggle-pane"
     case panePosition = "pane-position"
     case foldToggle = "fold-toggle"
@@ -474,6 +480,12 @@ enum KeyAction: String, CaseIterable {
         case .visualColumns: c.toggleVisual(.columns)
         case .clear: c.clearSelection()
         case .switchPane: c.switchPane()
+        case .focusNext: c.focusPane(.next)
+        case .focusPrevious: c.focusPane(.previous)
+        case .focusLeft: c.focusPane(.left)
+        case .focusRight: c.focusPane(.right)
+        case .focusUp: c.focusPane(.up)
+        case .focusDown: c.focusPane(.down)
         case .togglePane: c.toggleDetail()
         case .panePosition: c.togglePanePosition()
         case .foldToggle: c.fold(.toggle)
@@ -736,9 +748,11 @@ final class KeyBindings {
             ("v", .visualCells), ("V", .visualRows), ("⌃v", .visualColumns),
             ("<esc>", .clear), ("⌃[", .clear),
             ("<enter>", .switchPane), ("i", .switchPane),
-            ("⌃ww", .switchPane), ("⌃wh", .switchPane), ("⌃wj", .switchPane), ("⌃wk", .switchPane), ("⌃wl", .switchPane), ("⌃wp", .switchPane),
-            // … and with Control still held, as vim has it.
-            ("⌃w⌃w", .switchPane), ("⌃w⌃h", .switchPane), ("⌃w⌃j", .switchPane), ("⌃w⌃k", .switchPane), ("⌃w⌃l", .switchPane), ("⌃w⌃p", .switchPane),
+            // The keyboard between the main view and its pane, as vim moves between windows —
+            // also with Control still held for the second key.
+            ("⌃ww", .focusNext), ("⌃w⌃w", .focusNext), ("⌃wp", .focusPrevious), ("⌃w⌃p", .focusPrevious),
+            ("⌃wh", .focusLeft), ("⌃w⌃h", .focusLeft), ("⌃wl", .focusRight), ("⌃w⌃l", .focusRight),
+            ("⌃wk", .focusUp), ("⌃w⌃k", .focusUp), ("⌃wj", .focusDown), ("⌃w⌃j", .focusDown),
             (".", .togglePane), ("I", .panePosition),
             ("za", .foldToggle), ("zo", .foldOpen), ("zc", .foldClose), ("zR", .foldOpenAll), ("zM", .foldCloseAll),
             ("e", .foldOpenRecursive), ("c", .foldCloseRecursive),
