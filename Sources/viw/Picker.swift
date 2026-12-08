@@ -4,7 +4,7 @@ import AppKit
 enum PickerAcceptMode {
     /// Enter: where the reader is (the current tab, for a file).
     case here
-    /// ⌘Enter: in a new tab, where the source can.
+    /// `⌃t`: in a new tab, where the source can.
     case newTab
 }
 
@@ -34,7 +34,7 @@ struct PickerItem {
 struct PickerSource {
     /// Shown in the empty input: "Open a file in viw/".
     let prompt: String
-    /// ⌘Enter means something for its items (the hint says so).
+    /// "In a new tab" means something for its items (the hint says so).
     var offersNewTab = false
     /// What to say when the list is over and nothing is in it.
     var emptyMessage = "Nothing to choose from"
@@ -52,7 +52,10 @@ struct PickerSource {
 final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     var onClose: (() -> Void)?
 
-    private let source: PickerSource
+    /// The list for each kind; the input's prefix says which is on show.
+    private let sources: (PickerKind) -> PickerSource
+    private var kind: PickerKind
+    private var source: PickerSource
     private let card = CardView()
     private let field = NSTextField()
     private let rule = NSBox()
@@ -78,9 +81,14 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
     /// More matches than this are not listed (the count says how many there are).
     static let listLimit = 300
 
-    init(source: PickerSource) {
-        self.source = source
+    /// `kind`: the list to start with (its prefix is put in the input, where it can be
+    /// deleted or changed for another).
+    init(kind: PickerKind = .files, sources: @escaping (PickerKind) -> PickerSource) {
+        self.sources = sources
+        self.kind = kind
+        self.source = sources(kind)
         super.init(frame: .zero)
+        field.stringValue = kind.prefix.map(String.init) ?? ""
         autoresizingMask = [.width, .height]
         wantsLayer = true
 
@@ -140,24 +148,42 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
     /// Take the keyboard and start listing. Call once the overlay is in its window.
     func begin() {
         window?.makeFirstResponder(field)
+        field.currentEditor()?.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0) // after the prefix
         // The input is a real text field (for the input method), so the keys the picker has
         // for itself — next, previous, accept, close — are picked off before it sees them.
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, event.window === self.window else { return event }
             return self.intercept(event) ? nil : event
         }
+        list()
+    }
+
+    /// Start listing what the current source has (dropping what another one listed).
+    private func list() {
+        loading?.cancel()
+        items = []
+        shown = []
+        matchCount = 0
+        complete = false
+        table.reloadData()
+        field.placeholderString = source.prompt
+        let listed = kind
         loading = Task { @MainActor [weak self] in
             guard let stream = self?.source.items() else { return }
             for await batch in stream {
-                guard let self, !Task.isCancelled else { return }
+                guard let self, !Task.isCancelled, self.kind == listed else { return }
                 self.items += batch.map { ($0, Fuzzy.Candidate($0.text)) }
                 self.refresh()
             }
-            guard let self, !Task.isCancelled else { return }
+            guard let self, !Task.isCancelled, self.kind == listed else { return }
             self.complete = true
             self.refresh()
         }
+        refresh()
     }
+
+    /// What is typed after the prefix.
+    private var query: String { PickerKind.parse(field.stringValue).query }
 
     /// Stop listing and let go of the keys. The owner removes the view.
     func end() {
@@ -195,14 +221,26 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
 
     // MARK: - Matching
 
-    func controlTextDidChange(_ obj: Notification) { refresh() }
+    func controlTextDidChange(_ obj: Notification) { inputChanged() }
+
+    /// The prefix may have come, gone or changed: then it is another list.
+    private func inputChanged() {
+        let wanted = PickerKind.parse(field.stringValue).kind
+        if wanted != kind {
+            kind = wanted
+            source = sources(wanted)
+            list()
+        } else {
+            refresh()
+        }
+    }
 
     /// Match the query against what has been listed, off the main thread; the answer is
     /// shown only if no newer question has been asked meanwhile.
     private func refresh() {
         generation += 1
         let asked = generation
-        let query = Fuzzy.Query(field.stringValue)
+        let query = Fuzzy.Query(self.query)
         let candidates = items.map(\.candidate)
         let priorities = items.map(\.item.priority)
         matching.async { [weak self] in
@@ -250,10 +288,14 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
             let f = NumberFormatter()
             f.numberStyle = .decimal
             let count = f.string(from: matchCount as NSNumber) ?? "\(matchCount)", all = f.string(from: items.count as NSNumber) ?? "\(items.count)"
-            parts.append((field.stringValue.isEmpty ? all : "\(count) of \(all)") + (complete ? "" : " …"))
+            parts.append((query.isEmpty ? all : "\(count) of \(all)") + (complete ? "" : " …"))
             if matchCount > shown.count { parts.append("the best \(shown.count) shown") }
         }
         if let note = source.note?() { parts.append(note) }
+        // With nothing typed: how to get at the other lists.
+        if field.stringValue.isEmpty {
+            parts.append(PickerKind.allCases.compactMap { k in k.prefix.map { "\($0) \(k.label)" } }.joined(separator: "   "))
+        }
         parts.append("\(key(.accept)) open" + (source.offersNewTab ? "   \(key(.acceptNewTab)) in a new tab" : "") + "   \(key(.close)) close")
         footer.stringValue = parts.joined(separator: "   ·   ")
     }
@@ -358,7 +400,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         case .acceptNewTab: accept(source.offersNewTab ? .newTab : .here)
         case .clearInput:
             field.stringValue = ""
-            refresh()
+            inputChanged()
         case .close: onClose?()
         default: return false
         }

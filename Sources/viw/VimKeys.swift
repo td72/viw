@@ -109,8 +109,35 @@ enum FoldAction {
     case openAll(depth: Int?), closeAll
 }
 
-/// What a picker lists.
-enum PickerKind { case files, tabs, recent }
+/// What a picker lists. One picker has them all: the first character of its input says
+/// which (`@` the tabs, `!` the files opened lately), and with none of them it is the files.
+enum PickerKind: CaseIterable {
+    case files, tabs, recent
+
+    /// What the input starts with for this one; nil for the one that needs nothing.
+    var prefix: Character? {
+        switch self {
+        case .files: return nil
+        case .tabs: return "@"
+        case .recent: return "!"
+        }
+    }
+
+    /// In the hint under an empty input: "@ tabs".
+    var label: String {
+        switch self {
+        case .files: return "files"
+        case .tabs: return "tabs"
+        case .recent: return "recent files"
+        }
+    }
+
+    /// The list an input is for, and the query in it (what follows the prefix).
+    static func parse(_ input: String) -> (kind: PickerKind, query: String) {
+        if let first = input.first, let kind = allCases.first(where: { $0.prefix == first }) { return (kind, String(input.dropFirst())) }
+        return (.files, input)
+    }
+}
 
 /// Where `⌃w` sends the keyboard: the other pane (there are two: `next` and `previous` are
 /// the same move), or the one in a direction, if there is one that way.
