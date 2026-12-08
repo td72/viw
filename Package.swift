@@ -12,6 +12,8 @@ let package = Package(
         ),
         // tree-sitter grammars + highlight queries (prebuilt xcframework) for code blocks.
         .package(url: "https://github.com/CodeEditApp/CodeEditLanguages.git", from: "0.1.21"),
+        // TOML for the config file (pure Swift): real quoting, tables for `[keys]`, line numbers in errors.
+        .package(url: "https://github.com/dduan/TOMLDecoder.git", from: "0.4.5"),
     ],
     targets: [
         .executableTarget(
@@ -19,6 +21,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Markdown", package: "swift-markdown"),
                 .product(name: "CodeEditLanguages", package: "CodeEditLanguages"),
+                .product(name: "TOMLDecoder", package: "TOMLDecoder"),
             ],
             path: "Sources/viw",
             // mermaid.js and the page that runs it (viw_viw.bundle; see MermaidRenderer).

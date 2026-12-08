@@ -49,6 +49,7 @@ final class ArchiveDocumentView: NSObject, DocumentView, NSOutlineViewDataSource
         set { outline.commands = newValue }
     }
     var helpSections: [KeyHelp.Section] { [KeyHelp.archive] }
+    var keyScope: KeyScope { .archive }
 
     var status: String? {
         if let error { return error }

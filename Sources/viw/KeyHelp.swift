@@ -5,18 +5,30 @@ import AppKit
 enum KeyHelp {
     /// One line of the help: the keys, what they do, and a note for the small print.
     struct Entry {
-        /// Ways to do it (`j / k`, `⌃e / ⌃y`), each a list of counterparts (`j`, `k`), each a
-        /// sequence of keys pressed one after the other (`g`, `g`). A chord is one key (`⌃f`).
-        let groups: [[[String]]]
+        /// The actions the line is about (`scroll-down`, `scroll-up`): its keys are whatever
+        /// is bound to them where the section applies, so a remapped key shows as remapped.
+        let actions: [KeyAction]
+        /// Keys spelled out instead, for what is not one action (`50 G`, `3 g t`).
+        let literal: [[[String]]]
         /// What to do when it is not a key: "click a link".
         let plain: String?
         let action: String
         let note: String?
 
-        /// `keys`: `|` between the ways, ` / ` between counterparts, a space between the keys
-        /// of a sequence — `"g g / G | Home / End"`.
+        /// `Entry(do: [.scrollDown, .scrollUp], "Line down / up")`.
+        init(do actions: [KeyAction], _ action: String, _ note: String? = nil) {
+            self.actions = actions
+            literal = []
+            plain = nil
+            self.action = action
+            self.note = note
+        }
+
+        /// Keys as written: `|` between the ways, ` / ` between counterparts, a space between
+        /// the keys of a sequence — `"3 g t | ⌘3"`.
         init(_ keys: String, _ action: String, _ note: String? = nil) {
-            groups = keys.components(separatedBy: " | ").map { way in
+            actions = []
+            literal = keys.components(separatedBy: " | ").map { way in
                 way.components(separatedBy: " / ").map { $0.split(separator: " ").map(String.init) }
             }
             plain = nil
@@ -25,208 +37,249 @@ enum KeyHelp {
         }
 
         init(plain: String, _ action: String, _ note: String? = nil) {
-            groups = []
+            actions = []
+            literal = []
             self.plain = plain
             self.action = action
             self.note = note
         }
 
-        /// The keys on one line, as `viw -h` prints them: `gg / G   Home / End`.
-        var keysText: String {
-            plain ?? groups.map { $0.map { $0.joined() }.joined(separator: " / ") }.joined(separator: "   ")
+        /// The keys as ways (`j / k`, `⌃e / ⌃y`), each a list of counterparts (`j`, `k`), each
+        /// a sequence of key caps (`g`, `g`): the first key of every action together, then
+        /// their second keys, and so on, three ways at most. Empty when nothing is bound.
+        func groups(scope: KeyScope, bindings: KeyBindings = .shared) -> [[[String]]] {
+            guard !actions.isEmpty else { return literal }
+            let keys = actions.map { bindings.keys(for: $0, scope: scope).map { $0.map(\.display) } }
+            let ways = min(3, keys.map(\.count).max() ?? 0)
+            return (0..<ways).map { i in keys.compactMap { $0.indices.contains(i) ? $0[i] : nil } }
         }
 
-        func matches(_ query: String) -> Bool {
-            [keysText, action, note ?? ""].contains { $0.lowercased().contains(query) }
+        /// The keys on one line, as `viw -h` prints them: `gg / G   Home / End`.
+        func keysText(scope: KeyScope, bindings: KeyBindings = .shared) -> String {
+            plain ?? groups(scope: scope, bindings: bindings).map { $0.map { $0.joined() }.joined(separator: " / ") }.joined(separator: "   ")
+        }
+
+        /// Nothing to show: every key of the line has been unbound.
+        func isUnbound(scope: KeyScope, bindings: KeyBindings = .shared) -> Bool {
+            plain == nil && groups(scope: scope, bindings: bindings).isEmpty
         }
     }
 
     struct Section {
         let title: String
+        /// The key table its entries are read from; nil: the scope of the view on show
+        /// (the keys every view shares, as that view has them).
+        let scope: KeyScope?
         let entries: [Entry]
+
+        init(title: String, scope: KeyScope? = nil, entries: [Entry]) {
+            self.title = title
+            self.scope = scope
+            self.entries = entries
+        }
     }
 
     /// The sections with only the entries that mention `query` (in the keys, the action or
     /// the note); a section whose title matches keeps all of its entries.
-    static func filter(_ sections: [Section], _ query: String) -> [Section] {
+    static func filter(_ sections: [Section], _ query: String, scope: KeyScope = .all) -> [Section] {
         let q = query.lowercased().trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return sections }
         return sections.compactMap { s in
             if s.title.lowercased().contains(q) { return s }
-            let hits = s.entries.filter { $0.matches(q) }
-            return hits.isEmpty ? nil : Section(title: s.title, entries: hits)
+            let hits = s.entries.filter { e in
+                [e.keysText(scope: s.scope ?? scope), e.action, e.note ?? ""].contains { $0.lowercased().contains(q) }
+            }
+            return hits.isEmpty ? nil : Section(title: s.title, scope: s.scope, entries: hits)
         }
     }
 
     /// Every view.
     static let common: [Section] = [
         Section(title: "Move", entries: [
-            Entry("j / k | ⌃e / ⌃y | ↓ / ↑", "Line down / up"),
-            Entry("d / u | ⌃d / ⌃u", "Half page down / up"),
-            Entry("⌃f / ⌃b | Space / ⇧Space", "Page down / up", "b pages up too"),
-            Entry("g g / G | Home / End", "Top / bottom"),
-            Entry("50 G", "Go to 50 %"),
-            Entry("h / l | 0 / $", "Sideways", "tables: the column cursor"),
+            Entry(do: [.scrollDown, .scrollUp], "Line down / up"),
+            Entry(do: [.halfPageDown, .halfPageUp], "Half page down / up"),
+            Entry(do: [.pageDown, .pageUp], "Page down / up"),
+            Entry(do: [.goTop, .goBottom], "Top / bottom"),
+            Entry("50 G", "Go to 50 %", "a count before the bottom key"),
+            Entry(do: [.scrollLeft, .scrollRight], "Sideways", "tables: the column cursor"),
+            Entry(do: [.scrollFarLeft, .scrollFarRight], "Far left / right"),
             Entry(plain: "5j, 3d, …", "Counts work with every motion"),
         ]),
         Section(title: "Find & copy", entries: [
-            Entry("/", "Find", "incremental; Esc goes back"),
-            Entry("n / N", "Next / previous match"),
-            Entry("y", "Copy the selection", "tables: the cell"),
-            Entry("Esc | ⌃[", "Clear count, selection, filter"),
+            Entry(do: [.find], "Find", "incremental; Esc goes back"),
+            Entry(do: [.findNext, .findPrevious], "Next / previous match"),
+            Entry(do: [.copy], "Copy the selection", "tables: the cell"),
+            Entry(do: [.clear], "Clear count, selection, filter"),
         ]),
         Section(title: "Tabs & window", entries: [
-            Entry("g t / g T | Tab / ⇧Tab", "Next / previous tab"),
-            Entry("3 g t | ⌘3", "Tab 3", "⌘1 – ⌘8; ⌘9 is the last tab"),
-            Entry("o", "Open a file in a new tab"),
-            Entry("q", "Close the tab", "the last one leaves the window empty; q again closes it"),
-            Entry("r", "Reload", "PDF / images: rotate instead"),
-            Entry("+ / -", "Zoom in / out"),
-            Entry("=", "Reset the zoom"),
-            Entry("? | ⌘/", "This help", "/ filters it; ?, Esc or q closes it"),
+            Entry(do: [.nextTab, .previousTab], "Next / previous tab"),
+            Entry(do: [.goTab], "Next tab", "with a count, that tab: 3gt"),
+            Entry(do: [.tab1, .lastTab], "Tab 1 … / the last tab", "⌘1 – ⌘8, ⌘9"),
+            Entry(do: [.open], "Open a file in a new tab"),
+            Entry(do: [.closeTab], "Close the tab", "the last one leaves the window empty; again closes it"),
+            Entry(do: [.reload], "Reload", "PDF / images: rotate instead"),
+            Entry(do: [.zoomIn, .zoomOut], "Zoom in / out"),
+            Entry(do: [.zoomReset], "Reset the zoom"),
+            Entry(do: [.help], "This help", "/ filters it"),
         ]),
     ]
 
-    static let text = Section(title: "Text", entries: [
+    static let text = Section(title: "Text", scope: .text, entries: [
         Entry(plain: "click a link", "Follow the link", "files viw can show open in this tab; others in their app"),
         Entry(plain: "⌘-click a link", "Open it in a new tab"),
-        Entry("H / L | ⌃o", "Back / forward", "through the links followed in this tab; 3H: three back; ⌃o goes back"),
+        Entry(do: [.back, .forward], "Back / forward", "through the links followed in this tab; 3H: three back"),
         Entry(plain: "swipe → / ←", "Back / forward", "two fingers on the trackpad"),
-        Entry("f / F", "Link hints", "type a label to follow the link / to open it in a new tab; Esc cancels"),
-        Entry("⌘F", "The system find bar", "same as /"),
+        Entry(do: [.filter, .linkHintsNewTab], "Link hints", "type a label to follow the link / to open it in a new tab; Esc cancels"),
+        Entry(plain: "⌘F", "The system find bar", "same as find"),
     ])
 
-    static let toc = Section(title: "Table of contents", entries: [
-        Entry("t", "Show the headings and move into them", "t again closes; remembered"),
-        Entry("] ] / [ [", "Next / previous heading", "without the pane; 3]]: three on"),
-        Entry("Enter | i", "Into the pane"),
-        Entry(".", "Show / hide the pane"),
-        Entry("I", "Pane on the right / at the bottom"),
+    static let toc = Section(title: "Table of contents", scope: .text, entries: [
+        Entry(do: [.overview], "Show the headings and move into them", "again closes; remembered"),
+        Entry(do: [.nextHeading, .previousHeading], "Next / previous heading", "without the pane; 3]]: three on"),
+        Entry(do: [.switchPane], "Into the pane"),
+        Entry(do: [.togglePane], "Show / hide the pane"),
+        Entry(do: [.panePosition], "Pane on the right / at the bottom"),
     ])
 
-    static let tocPane = Section(title: "In the contents pane", entries: [
-        Entry("j / k", "Move"),
-        Entry("Enter", "Go to the heading"),
-        Entry("h / l", "Fold / unfold"),
-        Entry("z R / z M", "Unfold / fold all"),
-        Entry("/", "Filter the headings"),
-        Entry("Esc", "Back to the text"),
+    static let tocPane = Section(title: "In the contents pane", scope: .textTOC, entries: [
+        Entry(do: [.scrollDown, .scrollUp], "Move"),
+        Entry(do: [.switchPane], "Go to the heading"),
+        Entry(do: [.scrollLeft, .scrollRight], "Fold / unfold"),
+        Entry(do: [.foldOpenAll, .foldCloseAll], "Unfold / fold all"),
+        Entry(do: [.find], "Filter the headings"),
+        Entry(do: [.clear], "Back to the text"),
     ])
 
-    static let table = Section(title: "Table", entries: [
-        Entry("h / l | 0 / $", "Column cursor", "the cell y copies and s sorts by"),
-        Entry("f", "Filter rows", "Enter keeps the filter, Esc clears it"),
-        Entry("s / S", "Sort by the cursor column / file order", "s again: reverse"),
+    static let table = Section(title: "Table", scope: .table, entries: [
+        Entry(do: [.scrollLeft, .scrollRight], "Column cursor", "the cell copied and the column sorted by"),
+        Entry(do: [.filter], "Filter rows", "Enter keeps the filter, Esc clears it"),
+        Entry(do: [.sort, .unsort], "Sort by the cursor column / file order", "sort again: reverse"),
         Entry(plain: "click a header", "Sort by that column"),
-        Entry("y / Y / C", "Copy the cell / row / column", "the row as TSV; the column one cell per line"),
-        Entry("v / V / ⌃v", "Visual mode: cells / rows / columns", "select with the movement keys; Esc leaves"),
-        Entry("Enter | i", "Into the detail pane"),
-        Entry(".", "Show / hide the pane"),
-        Entry("I", "Pane on the right / at the bottom"),
+        Entry(do: [.copy, .copyRow, .copyColumn], "Copy the cell / row / column", "the row as TSV; the column one cell per line"),
+        Entry(do: [.visualCells, .visualRows, .visualColumns], "Visual mode: cells / rows / columns", "select with the movement keys; Esc leaves"),
+        Entry(do: [.switchPane], "Into the detail pane"),
+        Entry(do: [.togglePane], "Show / hide the pane"),
+        Entry(do: [.panePosition], "Pane on the right / at the bottom"),
     ])
 
-    static let tableVisual = Section(title: "In visual mode", entries: [
-        Entry("y", "Copy as TSV"),
-        Entry("Y", "Copy as TSV with the header row"),
-        Entry("m", "Copy as a Markdown table"),
-        Entry("C", "Copy the selected columns in full"),
+    static let tableVisual = Section(title: "In visual mode", scope: .tableVisual, entries: [
+        Entry(do: [.copy], "Copy as TSV"),
+        Entry(do: [.copyRow], "Copy as TSV with the header row"),
+        Entry(do: [.copyMarkdown], "Copy as a Markdown table"),
+        Entry(do: [.copyColumn], "Copy the selected columns in full"),
     ])
 
-    static let tablePane = Section(title: "In the detail pane", entries: [
-        Entry("j / k", "Next / previous field"),
-        Entry("h / l", "Next / previous row"),
-        Entry("s", "Sort by the field"),
-        Entry("y", "Copy the field"),
-        Entry("Esc", "Back to the grid"),
+    static let tablePane = Section(title: "In the detail pane", scope: .tablePane, entries: [
+        Entry(do: [.scrollDown, .scrollUp], "Next / previous field"),
+        Entry(do: [.scrollLeft, .scrollRight], "Next / previous row"),
+        Entry(do: [.sort], "Sort by the field"),
+        Entry(do: [.copy], "Copy the field"),
+        Entry(do: [.clear], "Back to the grid"),
     ])
 
-    static let json = Section(title: "JSON / JSON Lines", entries: [
-        Entry("j / k | g g / G", "Move through the tree"),
-        Entry("h / l", "Fold / unfold", "h on a folded value goes to its parent; l on an open one steps in"),
-        Entry("Enter | Space | z a", "Fold or unfold", "Space does not page here: ⌃f / ⌃b do"),
-        Entry("z o / z c", "Unfold / fold"),
-        Entry("e / c", "Unfold / fold with everything inside"),
-        Entry("z R / z M", "Unfold / fold the whole tree", "2zR: two levels open, the rest folded"),
-        Entry("J / K", "Next / previous sibling", "past whatever is open; 3J: three on"),
-        Entry("/", "Find in keys and values", "n / N: next / previous match"),
-        Entry("y / Y", "Copy the value / its jq path", "a string's text, an object or array as JSON; .items[2].id"),
-        Entry("t", "The array of objects here as a table", "sort, filter, visual mode; t again: back to the tree"),
-        Entry("p", "Pretty-printed text ⇄ the tree"),
-        Entry(".", "Show / hide the pane", "the value in full"),
-        Entry("I", "Pane on the right / at the bottom"),
+    static let json = Section(title: "JSON / JSON Lines", scope: .json, entries: [
+        Entry(do: [.scrollDown, .scrollUp], "Move through the tree"),
+        Entry(do: [.scrollLeft, .scrollRight], "Fold / unfold", "on a folded value: to its parent; on an open one: step in"),
+        Entry(do: [.foldToggle], "Fold or unfold", "Space does not page here"),
+        Entry(do: [.switchPane], "Fold or unfold"),
+        Entry(do: [.foldOpen, .foldClose], "Unfold / fold"),
+        Entry(do: [.foldOpenRecursive, .foldCloseRecursive], "Unfold / fold with everything inside"),
+        Entry(do: [.foldOpenAll, .foldCloseAll], "Unfold / fold the whole tree", "2zR: two levels open, the rest folded"),
+        Entry(do: [.nextSibling, .previousSibling], "Next / previous sibling", "past whatever is open; 3J: three on"),
+        Entry(do: [.find], "Find in keys and values"),
+        Entry(do: [.copy, .copyRow], "Copy the value / its jq path", "a string's text, an object or array as JSON; .items[2].id"),
+        Entry(do: [.overview], "The array of objects here as a table", "sort, filter, visual mode; again: back to the tree"),
+        Entry(do: [.pageMode], "Pretty-printed text ⇄ the tree"),
+        Entry(do: [.togglePane], "Show / hide the pane", "the value in full"),
+        Entry(do: [.panePosition], "Pane on the right / at the bottom"),
     ])
 
     /// JSON while it is shown as text or as a table.
     static let jsonViews = Section(title: "JSON", entries: [
-        Entry("p", "Pretty-printed text ⇄ the tree"),
-        Entry("t", "Table ⇄ the tree"),
+        Entry(do: [.pageMode], "Pretty-printed text ⇄ the tree"),
+        Entry(do: [.overview], "Table ⇄ the tree"),
     ])
 
-    static let archive = Section(title: "Zip", entries: [
-        Entry("j / k | g g / G", "Move through the tree"),
-        Entry("h / l", "Fold / unfold", "or go to the parent / step in"),
-        Entry("Enter", "Open the file in a new tab", "extracted to a temporary folder; folders fold / unfold"),
-        Entry("/", "Find an entry by path", "n / N: next / previous match"),
-        Entry("y", "Copy the entry's path"),
-        Entry(".", "Show / hide the pane", "details, the start of a text entry"),
-        Entry("I", "Pane on the right / at the bottom"),
+    static let archive = Section(title: "Zip", scope: .archive, entries: [
+        Entry(do: [.scrollDown, .scrollUp], "Move through the tree"),
+        Entry(do: [.scrollLeft, .scrollRight], "Fold / unfold", "or go to the parent / step in"),
+        Entry(do: [.switchPane], "Open the file in a new tab", "extracted to a temporary folder; folders fold / unfold"),
+        Entry(do: [.find], "Find an entry by path"),
+        Entry(do: [.copy], "Copy the entry's path"),
+        Entry(do: [.togglePane], "Show / hide the pane", "details, the start of a text entry"),
+        Entry(do: [.panePosition], "Pane on the right / at the bottom"),
     ])
 
-    static let sheets = Section(title: "Sheets / tables", entries: [
-        Entry("] / [ | ⌘] / ⌘[", "Next / previous sheet or table", "3]: three ahead; wraps"),
+    static let sheets = Section(title: "Sheets / tables", scope: .table, entries: [
+        Entry(do: [.nextSheet, .previousSheet], "Next / previous sheet or table", "3]: three ahead; wraps; ⌘] / ⌘[ too"),
         Entry(plain: "click a sheet", "Show it", "in the bar under the grid"),
     ])
 
-    static let pdf = Section(title: "PDF", entries: [
-        Entry("p", "Page view ⇄ continuous scrolling", "page view: one page at a time"),
-        Entry("t", "Page overview", "h / j / k / l move, Enter or i opens the page, Esc goes back"),
-        Entry("g g / G", "First / last page"),
-        Entry("50 G", "The page at 50 %"),
-        Entry("r / R", "Rotate clockwise / counter-clockwise"),
-        Entry("+ / -", "Zoom in / out"),
-        Entry("=", "Fit to width"),
-        Entry("/", "Find", "every hit is highlighted; n / N step through them"),
+    static let pdf = Section(title: "PDF", scope: .pdf, entries: [
+        Entry(do: [.pageMode], "Page view ⇄ continuous scrolling", "page view: one page at a time"),
+        Entry(do: [.overview], "Page overview", "move with the motion keys, Enter opens the page, Esc goes back"),
+        Entry(do: [.goTop, .goBottom], "First / last page"),
+        Entry(do: [.reload, .rotateLeft], "Rotate clockwise / counter-clockwise"),
+        Entry(do: [.zoomIn, .zoomOut], "Zoom in / out"),
+        Entry(do: [.zoomReset], "Fit to width"),
+        Entry(do: [.find], "Find", "every hit is highlighted"),
     ])
 
-    static let image = Section(title: "Image", entries: [
-        Entry("r / R", "Rotate clockwise / counter-clockwise"),
-        Entry("+ / -", "Zoom in / out"),
-        Entry("=", "Fit to the window"),
-        Entry("y", "Copy the image", "animated: the frame shown"),
-        Entry("Space", "Pause / play", "animated GIF / WebP / PNG"),
-        Entry("n / N", "Next / previous frame", "animated; pauses"),
+    static let image = Section(title: "Image", scope: .image, entries: [
+        Entry(do: [.reload, .rotateLeft], "Rotate clockwise / counter-clockwise"),
+        Entry(do: [.zoomIn, .zoomOut], "Zoom in / out"),
+        Entry(do: [.zoomReset], "Fit to the window"),
+        Entry(do: [.copy], "Copy the image", "animated: the frame shown"),
+        Entry(do: [.playPause], "Pause / play", "animated GIF / WebP / PNG"),
+        Entry(do: [.findNext, .findPrevious], "Next / previous frame", "animated; pauses"),
     ])
 
-    static let diagram = Section(title: "draw.io", entries: [
-        Entry("] / [ | ⌘] / ⌘[", "Next / previous page", "3]: three ahead; wraps"),
+    static let diagram = Section(title: "draw.io", scope: .diagram, entries: [
+        Entry(do: [.nextSheet, .previousSheet], "Next / previous page", "3]: three ahead; wraps; ⌘] / ⌘[ too"),
     ])
 
-    static let media = Section(title: "Video / audio", entries: [
-        Entry("Space", "Play / pause", "at the end: from the top"),
-        Entry("j / k", "Seek 5 s"),
-        Entry("d / u", "Seek 30 s"),
-        Entry("⌃f / ⌃b", "Seek 1 min"),
-        Entry("h / l", "One frame back / on", "pauses"),
-        Entry("0 / $ | g g / G", "Start / end"),
-        Entry("50 G", "The middle"),
-        Entry("+ / -", "Volume"),
-        Entry("=", "Volume 100 %"),
-        Entry("m", "Mute"),
-        Entry("r / R", "Rotate the video"),
-        Entry("y", "Copy the file"),
+    static let media = Section(title: "Video / audio", scope: .media, entries: [
+        Entry(do: [.playPause], "Play / pause", "at the end: from the top"),
+        Entry(do: [.scrollDown, .scrollUp], "Seek 5 s"),
+        Entry(do: [.halfPageDown, .halfPageUp], "Seek 30 s"),
+        Entry(do: [.pageDown, .pageUp], "Seek 1 min"),
+        Entry(do: [.scrollLeft, .scrollRight], "One frame back / on", "pauses"),
+        Entry(do: [.scrollFarLeft, .scrollFarRight], "Start / end"),
+        Entry(do: [.zoomIn, .zoomOut], "Volume"),
+        Entry(do: [.zoomReset], "Volume 100 %"),
+        Entry(do: [.mute], "Mute"),
+        Entry(do: [.reload, .rotateLeft], "Rotate the video"),
+        Entry(do: [.copy], "Copy the file"),
+    ])
+
+    /// A window with no tabs.
+    static let emptyWindow = Section(title: "Empty window", scope: .empty, entries: [
+        Entry(do: [.open], "Open a file"),
+        Entry(do: [.help], "This help"),
+        Entry(do: [.closeTab], "Close the window", "close_empty in the config decides"),
+    ])
+
+    /// The `?` overlay itself.
+    static let helpKeys = Section(title: "In this help", scope: .help, entries: [
+        Entry(do: [.scrollDown, .scrollUp], "Scroll"),
+        Entry(do: [.filter], "Filter", "by key or description; Enter keeps, Esc clears"),
+        Entry(do: [.close], "Close"),
     ])
 
     /// Every section there is, for `viw -h`.
-    static let all: [Section] = common + [text, toc, tocPane, json, jsonViews, table, tableVisual, tablePane, sheets, archive, pdf, image, diagram, media]
+    static let all: [Section] = common + [text, toc, tocPane, json, jsonViews, table, tableVisual, tablePane, sheets, archive, pdf, image, diagram, media, emptyWindow, helpKeys]
 
     /// `viw -h`.
-    static func plainText(_ sections: [Section]) -> String {
+    static func plainText(_ sections: [Section], bindings: KeyBindings = .shared) -> String {
         var out = ""
         for s in sections {
+            let scope = s.scope ?? .all
+            let entries = s.entries.filter { !$0.isUnbound(scope: scope, bindings: bindings) }
+            guard !entries.isEmpty else { continue }
             out += "  \(s.title)\n"
-            let w = s.entries.map { $0.keysText.count }.max() ?? 0
-            for e in s.entries {
-                out += "    " + e.keysText.padding(toLength: w + 3, withPad: " ", startingAt: 0) + e.action + (e.note.map { " (\($0))" } ?? "") + "\n"
+            let w = entries.map { $0.keysText(scope: scope, bindings: bindings).count }.max() ?? 0
+            for e in entries {
+                out += "    " + e.keysText(scope: scope, bindings: bindings).padding(toLength: w + 3, withPad: " ", startingAt: 0) + e.action + (e.note.map { " (\($0))" } ?? "") + "\n"
             }
             out += "\n"
         }
@@ -250,15 +303,22 @@ final class HelpOverlay: NSView {
     /// nil: no filter. While `typing`, keys go into it.
     private var query: String?
     private var typing = false
-    private var pendingG = false
+    private var keys = VimKeyMap()
 
     private static let pad: CGFloat = 24
     private static let headerHeight: CGFloat = 46
     private static let columnWidth: CGFloat = 420
     private static let columnGap: CGFloat = 36
 
-    init(title: String, sections: [KeyHelp.Section], viewSections: [KeyHelp.Section]) {
-        blocks = viewSections.map { .init(section: $0, own: true) } + sections.map { .init(section: $0, own: false) }
+    /// `scope`: the key table of the view on show, for the sections every view shares.
+    init(title: String, sections: [KeyHelp.Section], viewSections: [KeyHelp.Section], scope: KeyScope = .all) {
+        // A line whose keys have all been unbound is left out, and a section with none left too.
+        func block(_ section: KeyHelp.Section, own: Bool) -> HelpContentView.Block? {
+            let s = section.scope ?? scope
+            let entries = section.entries.filter { !$0.isUnbound(scope: s) }
+            return entries.isEmpty ? nil : .init(section: KeyHelp.Section(title: section.title, scope: s, entries: entries), own: own)
+        }
+        blocks = viewSections.compactMap { block($0, own: true) } + (sections + [KeyHelp.helpKeys]).compactMap { block($0, own: false) }
         super.init(frame: .zero)
         autoresizingMask = [.width, .height]
         wantsLayer = true
@@ -340,7 +400,8 @@ final class HelpOverlay: NSView {
             hint.stringValue = typing ? "/\(query)▏   Enter keeps · Esc clears" : "/\(query)   Esc clears the filter"
             hint.textColor = .controlAccentColor
         } else {
-            hint.stringValue = "/ filter   ·   ? Esc q close"
+            func key(_ action: KeyAction) -> String { KeyBindings.shared.keys(for: action, scope: .help).first.map { $0.map(\.display).joined() } ?? "" }
+            hint.stringValue = "\(key(.filter)) filter   ·   \(key(.close)) close"
             hint.textColor = .tertiaryLabelColor
         }
     }
@@ -358,50 +419,28 @@ final class HelpOverlay: NSView {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let chars = event.charactersIgnoringModifiers ?? ""
         if typing { return type(event, chars, flags) }
-        defer { if chars != "g" { pendingG = false } }
-        let page = scroll.contentSize.height
-        if flags.contains(.control) {
-            switch chars {
-            case "d": scrollBy(page / 2)
-            case "u": scrollBy(-page / 2)
-            case "f": scrollBy(page - 40)
-            case "b": scrollBy(40 - page)
-            case "e": scrollBy(40)
-            case "y": scrollBy(-40)
-            case "[": escape()
-            default: break
-            }
-            return
-        }
-        if let key = event.specialKey {
-            switch key {
-            case .downArrow: scrollBy(40)
-            case .upArrow: scrollBy(-40)
+        // Its own table (`[keys.help]`); whatever is not bound there is swallowed, so the
+        // document does not scroll under the card.
+        _ = keys.handle(event, scope: .help) { [self] action, _ in
+            let page = scroll.contentSize.height
+            switch action {
+            case .scrollDown: scrollBy(40)
+            case .scrollUp: scrollBy(-40)
+            case .halfPageDown: scrollBy(page / 2)
+            case .halfPageUp: scrollBy(-page / 2)
             case .pageDown: scrollBy(page - 40)
             case .pageUp: scrollBy(40 - page)
-            case .home: scrollTo(0)
-            case .end: scrollTo(.greatestFiniteMagnitude)
-            case .carriageReturn, .enter: onClose?()
-            default: break
+            case .goTop: scrollTo(0)
+            case .goBottom: scrollTo(.greatestFiniteMagnitude)
+            case .filter:
+                typing = true
+                query = query ?? ""
+                updateHint()
+            case .close: onClose?()
+            case .back: escape()
+            default: return false
             }
-            return
-        }
-        switch chars {
-        case "/":
-            typing = true
-            query = query ?? ""
-            updateHint()
-        case "j": scrollBy(40)
-        case "k": scrollBy(-40)
-        case "d": scrollBy(page / 2)
-        case "u": scrollBy(-page / 2)
-        case " ": scrollBy(flags.contains(.shift) ? 40 - page : page - 40)
-        case "b": scrollBy(40 - page)
-        case "g": if pendingG { scrollTo(0); pendingG = false } else { pendingG = true }
-        case "G": scrollTo(.greatestFiniteMagnitude)
-        case "?", "q": onClose?()
-        case "\u{1B}": escape()
-        default: break // swallow: the document must not scroll under the card
+            return true
         }
     }
 
@@ -465,9 +504,11 @@ final class HelpOverlay: NSView {
 /// works out where.
 final class HelpContentView: NSView {
     struct Block {
+        /// With its scope filled in: the table the keys are read from.
         let section: KeyHelp.Section
         /// One of the current view's own sections: its title stands out.
         let own: Bool
+        var scope: KeyScope { section.scope ?? .all }
     }
 
     private enum Item {
@@ -497,7 +538,7 @@ final class HelpContentView: NSView {
 
     /// The keys of an entry flowed into `width`: one line when they fit, a new line per way
     /// when they do not. Returns what to draw (relative to the row's top left) and the size.
-    private static func flow(_ entry: KeyHelp.Entry, width: CGFloat) -> (items: [Item], size: NSSize) {
+    private static func flow(_ entry: KeyHelp.Entry, scope: KeyScope, width: CGFloat) -> (items: [Item], size: NSSize) {
         if let plain = entry.plain {
             let s = NSAttributedString(string: plain, attributes: [.font: NSFont.systemFont(ofSize: 12).italic, .foregroundColor: NSColor.secondaryLabelColor])
             let h = s.boundingRect(with: NSSize(width: width, height: 1000), options: [.usesLineFragmentOrigin]).height.rounded(.up)
@@ -505,7 +546,7 @@ final class HelpContentView: NSView {
         }
         var items: [Item] = []
         var x: CGFloat = 0, y: CGFloat = 0, widest: CGFloat = 0
-        for (g, way) in entry.groups.enumerated() {
+        for (g, way) in entry.groups(scope: scope).enumerated() {
             var wayWidth: CGFloat = 0
             for (c, sequence) in way.enumerated() {
                 wayWidth += sequence.map(capWidth).reduce(0, +) + CGFloat(sequence.count - 1) * 2 + (c > 0 ? 13 : 0)
@@ -541,8 +582,7 @@ final class HelpContentView: NSView {
     @discardableResult
     func arrange(_ blocks: [Block], columns: Int, columnWidth: CGFloat, gap: CGFloat) -> NSSize {
         items = []
-        let entries = blocks.flatMap(\.section.entries)
-        let natural = entries.map { Self.flow($0, width: .greatestFiniteMagnitude).size.width }.max() ?? 0
+        let natural = blocks.flatMap { b in b.section.entries.map { Self.flow($0, scope: b.scope, width: .greatestFiniteMagnitude).size.width } }.max() ?? 0
         let keysWidth = min(Self.keysWidthLimit, natural, columnWidth * 0.5)
         let textX = keysWidth + 14
         let textWidth = max(60, columnWidth - textX)
@@ -553,7 +593,7 @@ final class HelpContentView: NSView {
                                .rule(NSRect(x: 0, y: 19, width: columnWidth, height: 1))]
             var y: CGFloat = 29
             for e in block.section.entries {
-                let keys = Self.flow(e, width: keysWidth)
+                let keys = Self.flow(e, scope: block.scope, width: keysWidth)
                 out += keys.items.map { Self.offset($0, x: 0, y: y) }
                 let action = NSAttributedString(string: e.action, attributes: [.font: Self.actionFont, .foregroundColor: NSColor.labelColor])
                 var textHeight = action.boundingRect(with: NSSize(width: textWidth, height: 1000), options: [.usesLineFragmentOrigin]).height.rounded(.up)

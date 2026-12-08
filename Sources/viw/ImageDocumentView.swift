@@ -75,6 +75,7 @@ final class ImageDocumentView: NSObject, DocumentView {
 
     func focus() { scrollView.window?.makeFirstResponder(canvas) }
     var helpSections: [KeyHelp.Section] { pages.isEmpty ? [KeyHelp.image] : [KeyHelp.image, KeyHelp.diagram] }
+    var keyScope: KeyScope { pages.isEmpty ? .image : .diagram }
 
     func load(source: Source, kind: FileKind, theme: Theme, preserveScroll: Bool) {
         timer?.invalidate()

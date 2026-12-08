@@ -32,8 +32,13 @@ final class FileWatcher {
         }
     }
 
-    init(path: String, onChange: @escaping () -> Void) {
+    /// How long to wait before looking again for a file that is not there: short for a
+    /// document mid-save, longer for a file that may never exist (the config).
+    private let retryInterval: TimeInterval
+
+    init(path: String, retryInterval: TimeInterval = 0.3, onChange: @escaping () -> Void) {
         self.path = path
+        self.retryInterval = retryInterval
         self.onChange = onChange
         known = Signature(path: path)
         start()
@@ -44,8 +49,8 @@ final class FileWatcher {
     private func start() {
         let fd = open(path, O_EVTONLY)
         guard fd >= 0 else {
-            // File missing (mid atomic save?) — retry shortly.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.start() }
+            // File missing (mid atomic save, or not created yet) — look again shortly.
+            DispatchQueue.main.asyncAfter(deadline: .now() + retryInterval) { [weak self] in self?.start() }
             return
         }
         let src = DispatchSource.makeFileSystemObjectSource(
@@ -66,8 +71,8 @@ final class FileWatcher {
         src.setCancelHandler { close(fd) }
         src.resume()
         source = src
-        // Reopened after a save that replaced the file, or the file is back: what is there
-        // now may not be what the owner last saw.
+        // Reopened after a save that replaced the file, or the file is there at last (a config
+        // just created): what is there now may not be what the owner last saw.
         debounce()
     }
 
