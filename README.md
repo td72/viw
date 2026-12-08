@@ -218,7 +218,13 @@ new tab, Esc closes. The files are those under the document's directory — or, 
 and then what git has or would add, so `.gitignore` is honoured; files viw can show come first. Start the input
 with `@` for the open tabs or `!` for the files opened lately instead (the footer of the empty picker lists the
 prefixes). `pick-tab` and `pick-recent` open it with the prefix already there; they have no key until the config gives
-them one, and neither does the menu (File › Open Quickly…, Open Recent…, Window › Go to Tab…). The picker is drawn
+them one, and neither does the menu (File › Open Quickly…, Open Recent…, Window › Go to Tab…).
+
+`#` lists the places in the document on show, and `gO` opens the picker with it: the headings of a Markdown document
+(each with the ones above it, `Install › Homebrew`; the text follows the selection, and Esc brings it back), the
+sheets of a workbook, the tables of a database, the pages of a PDF (its bookmarks first) or of a draw.io file, the
+files in a zip (Enter goes to the entry in the tree, `⌃T` opens it in a new tab). The selection starts on where the
+reader is. The picker is drawn
 inside the window, like the help, so a tiling window manager does not get another window to place.
 
 `t` opens a table of contents beside a Markdown document — its headings as a tree — and moves the keyboard into
@@ -257,7 +263,8 @@ and `#heading` links now land on the heading they name, duplicates (`#setup-1`) 
 | `+` / `-` / `=` | zoom in / out / reset (persisted) |
 | `q` | close the tab; the last one leaves an empty window, and `q` there closes the window (the app quits with its last window) |
 | `Esc` | clear pending count / selection |
-| `:` | picker: open a file by name; `@` first in the input for the open tabs, `!` for recent files (type to narrow down, `⌃N` / `⌃P` move, Enter opens, `⌃T` in a new tab, Esc closes) |
+| `gO` | picker for the places in the document: headings, sheets, tables, pages, zip entries |
+| `:` | picker: open a file by name; `@` first in the input for the open tabs, `!` for recent files, `#` for the places in the document (type to narrow down, `⌃N` / `⌃P` move, Enter opens, `⌃T` in a new tab, Esc closes) |
 | `?` | key help as an overlay (Help › Keyboard Shortcuts, `⌘/`): the current view's keys first, then the common ones, as key caps. `/` filters by key or description (`Esc` clears), `j` / `k` / `d` / `u` / `gg` / `G` scroll when it does not fit; `?` / `Esc` / `q` closes it |
 | `Space`, `n` / `N` | animated images: pause / play, step a frame |
 | `Space`, `j` / `k`, `d` / `u`, `h` / `l`, `m` | video / audio: play / pause, seek 5 s / 30 s, step a frame, mute (`+` / `-` volume) |

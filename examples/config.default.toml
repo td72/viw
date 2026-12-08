@@ -112,6 +112,7 @@ cmd-9 = "last-tab"
 - = "zoom-out"
 "=" = "zoom-reset"
 ":" = "pick-file"
+gO = "pick-place"
 "?" = "help"
 
 [keys.empty]

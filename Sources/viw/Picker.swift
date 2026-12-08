@@ -18,13 +18,18 @@ struct PickerItem {
     var icon: (() -> NSImage?)?
     /// Among equally good matches, lower comes first (files viw can show before the rest).
     var priority = 0
+    /// Show what choosing it would lead to, while the selection is on it (a heading: the
+    /// text scrolls there). The source's `cancel` takes it back.
+    var preview: (() -> Void)?
     let accept: (PickerAcceptMode) -> Void
 
-    init(text: String, detail: String = "", icon: (() -> NSImage?)? = nil, priority: Int = 0, accept: @escaping (PickerAcceptMode) -> Void) {
+    init(text: String, detail: String = "", icon: (() -> NSImage?)? = nil, priority: Int = 0, preview: (() -> Void)? = nil,
+         accept: @escaping (PickerAcceptMode) -> Void) {
         self.text = text
         self.detail = detail
         self.icon = icon
         self.priority = priority
+        self.preview = preview
         self.accept = accept
     }
 }
@@ -40,6 +45,14 @@ struct PickerSource {
     var emptyMessage = "Nothing to choose from"
     /// Something to add to the footer about the list as it stands ("the first 50,000 files").
     var note: (() -> String?)?
+    /// What Enter does, in the hint: "open", "go".
+    var verb = "open"
+    /// The item the selection starts on while nothing is typed (the sheet on show, the
+    /// section being read): an index into what `items` gives. Nil: the first.
+    var initial: Int?
+    /// The picker went away, or on to another list, without an item being chosen: undo
+    /// what the previews did.
+    var cancel: (() -> Void)?
     /// The candidates, in batches as they are found: the reader can type while a large
     /// directory is still being walked. The stream ends when the list is complete.
     let items: () -> AsyncStream<[PickerItem]>
@@ -68,6 +81,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
     /// Every candidate so far, with the text taken apart for matching.
     private var items: [(item: PickerItem, candidate: Fuzzy.Candidate)] = []
     private var complete = false
+    private var accepted = false
     /// What is on show: indices into `items`, best first, with the matched characters.
     private var shown: [(index: Int, positions: [Int])] = []
     private var matchCount = 0
@@ -148,7 +162,14 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
     /// Take the keyboard and start listing. Call once the overlay is in its window.
     func begin() {
         window?.makeFirstResponder(field)
-        field.currentEditor()?.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0) // after the prefix
+        // The caret after the prefix, not the prefix selected (typing would replace it). The
+        // field selects its text as it takes the keyboard, and once more after this turn.
+        let caret = { [weak self] in
+            guard let self, let editor = self.field.currentEditor() else { return }
+            editor.selectedRange = NSRange(location: (self.field.stringValue as NSString).length, length: 0)
+        }
+        caret()
+        if !field.stringValue.isEmpty { DispatchQueue.main.async { [weak self] in if self?.query.isEmpty == true { caret() } } }
         // The input is a real text field (for the input method), so the keys the picker has
         // for itself — next, previous, accept, close — are picked off before it sees them.
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -189,6 +210,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
     func end() {
         loading?.cancel()
         loading = nil
+        if !accepted { source.cancel?() }
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         generation += 1
@@ -227,6 +249,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
     private func inputChanged() {
         let wanted = PickerKind.parse(field.stringValue).kind
         if wanted != kind {
+            source.cancel?()
             kind = wanted
             source = sources(wanted)
             list()
@@ -269,8 +292,11 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
                 self.matchCount = total
                 self.table.reloadData()
                 if !top.isEmpty {
-                    self.table.selectRowIndexes([0], byExtendingSelection: false)
-                    self.table.scrollRowToVisible(0)
+                    // Nothing typed: where the reader is, and nothing moves. Else the best match, shown at once.
+                    let start = query.isEmpty ? self.source.initial.flatMap { i in top.firstIndex { $0.index == i } } : nil
+                    self.table.selectRowIndexes([start ?? 0], byExtendingSelection: false)
+                    self.table.scrollRowToVisible(start ?? 0)
+                    if !query.isEmpty { self.preview() }
                 }
                 self.updateFooter()
                 self.needsLayout = true
@@ -296,7 +322,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         if field.stringValue.isEmpty {
             parts.append(PickerKind.allCases.compactMap { k in k.prefix.map { "\($0) \(k.label)" } }.joined(separator: "   "))
         }
-        parts.append("\(key(.accept)) open" + (source.offersNewTab ? "   \(key(.acceptNewTab)) in a new tab" : "") + "   \(key(.close)) close")
+        parts.append("\(key(.accept)) \(source.verb)" + (source.offersNewTab ? "   \(key(.acceptNewTab)) in a new tab" : "") + "   \(key(.close)) close")
         footer.stringValue = parts.joined(separator: "   ·   ")
     }
 
@@ -416,11 +442,20 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         if abs(delta) == 1 { row = (row % n + n) % n } else { row = max(0, min(n - 1, row)) }
         table.selectRowIndexes([row], byExtendingSelection: false)
         table.scrollRowToVisible(row)
+        preview()
+    }
+
+    /// Let the selected item show where it leads.
+    private func preview() {
+        guard shown.indices.contains(table.selectedRow) else { return }
+        items[shown[table.selectedRow].index].item.preview?()
     }
 
     private func accept(_ mode: PickerAcceptMode) {
         guard shown.indices.contains(table.selectedRow) else { return }
         let item = items[shown[table.selectedRow].index].item
+        source.cancel?() // the item starts from where the reader was, not from a preview
+        accepted = true
         onClose?() // first: what the item does may put up something of its own
         item.accept(mode)
     }

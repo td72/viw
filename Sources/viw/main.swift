@@ -171,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(windowMenu, "Show Next Tab", #selector(ViewerWindowController.selectNextTab(_:)), .nextTab)
         add(windowMenu, "Show Previous Tab", #selector(ViewerWindowController.selectPreviousTab(_:)), .previousTab)
         add(windowMenu, "Go to Tab…", #selector(ViewerWindowController.pickTab(_:)), .pickTab)
+        add(windowMenu, "Go to Place in Document…", #selector(ViewerWindowController.pickPlace(_:)), .pickPlace)
         main.addItem(submenu(windowMenu, title: "Window"))
         NSApp.windowsMenu = windowMenu
 

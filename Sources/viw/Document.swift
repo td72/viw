@@ -183,6 +183,9 @@ protocol DocumentView: AnyObject {
     func selectSheet(offset: Int)
     /// The view's own keys for the `?` overlay (after the common ones).
     var helpSections: [KeyHelp.Section] { get }
+    /// The places in the document a picker can go to (`#`): headings, sheets, pages,
+    /// entries. Nil where the view has none.
+    func places() -> PickerSource?
     /// Space: play / pause (animated images, media); false where there is nothing to play.
     func togglePlayback() -> Bool
     /// `m`: mute / unmute (media).
@@ -214,6 +217,7 @@ extension DocumentView {
     var keyScope: KeyScope { .all }
     func moveHeading(_ n: Int) {}
     var helpSections: [KeyHelp.Section] { [] }
+    func places() -> PickerSource? { nil }
     func togglePlayback() -> Bool { false }
     func toggleMute() {}
 }
