@@ -479,6 +479,7 @@ final class OverviewCommands: ViewerCommands {
     func toggleThumbnails() { forward.toggleThumbnails() }
     func selectSheet(offset: Int) { forward.selectSheet(offset: offset) }
     func showHelp() { forward.showHelp() }
+    func pick(_ kind: PickerKind) { forward.pick(kind) }
     func togglePlayback() -> Bool { forward.togglePlayback() }
     func toggleMute() { forward.toggleMute() }
     func reload() {}

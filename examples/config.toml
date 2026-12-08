@@ -25,7 +25,7 @@
 # [keys.table.visual]         # a state of a view (text.toc, table.visual, table.pane, pdf.overview)
 # M = "copy-markdown"
 #
-# [keys.help]                 # the ? overlay; also [keys.empty] and [keys.menu]
+# [keys.help]                 # the ? overlay; also [keys.picker], [keys.empty] and [keys.menu]
 # x = "close"
 #
 # [keys.s]                    # a key prefix (not a section name): `s` alone is freed, and

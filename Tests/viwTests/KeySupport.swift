@@ -40,6 +40,7 @@ final class RecordingCommands: ViewerCommands {
     func toggleThumbnails() { log.append("overview") }
     func selectSheet(offset: Int) { log.append("sheet \(offset)") }
     func showHelp() { log.append("help") }
+    func pick(_ kind: PickerKind) { log.append("pick \(kind)") }
     func togglePlayback() -> Bool { if plays { log.append("play-pause") }; return plays }
     func toggleMute() { log.append("mute") }
     func reload() { log.append("reload") }

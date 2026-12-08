@@ -227,6 +227,8 @@ protocol DocumentHost: AnyObject {
     func selectTab(index: Int)
     /// `?`: show the key list over the window.
     func showHelp(for doc: DocumentController)
+    /// Open a picker over the window.
+    func showPicker(_ kind: PickerKind)
 }
 
 /// One document = one tab: the source, its kind, the theme, the file watcher and the
@@ -262,6 +264,7 @@ final class DocumentController: NSObject, ViewerCommands {
     init(source: Source) {
         self.source = source
         self.kind = FileKind.of(source)
+        if let url = source.url { RecentFiles.shared.note(url) }
         self.documentView = (kind.isJSON && JSONSource.read(source, kind) != nil ? JSONDocumentView.self : Self.viewType(for: kind)).init()
         super.init()
         bind(documentView)
@@ -335,6 +338,7 @@ final class DocumentController: NSObject, ViewerCommands {
     func open(_ url: URL) {
         rememberPosition()
         source = .file(url.standardizedFileURL)
+        RecentFiles.shared.note(url)
         kind = FileKind.of(source)
         resetJSONViews()
         load(preserveScroll: false)
@@ -480,6 +484,7 @@ final class DocumentController: NSObject, ViewerCommands {
     func selectSheet(offset: Int) { documentView.selectSheet(offset: offset) }
 
     func showHelp() { host?.showHelp(for: self) }
+    func pick(_ kind: PickerKind) { host?.showPicker(kind) }
     func togglePlayback() -> Bool { documentView.togglePlayback() }
     func toggleMute() { documentView.toggleMute() }
     var helpSections: [KeyHelp.Section] {

@@ -264,6 +264,28 @@ import Testing
         #expect(KeyStroke(.space, .control).menuKeyEquivalent.0 == " ")
     }
 
+    @Test func thePickerHasItsOwnKeys() {
+        let b = KeyBindings(overrides: [:])
+        func action(_ key: String) -> KeyAction? {
+            if case .action(let a)? = b.matches(KeyStroke.parse(key)!, scope: .picker).first { return a }
+            return nil
+        }
+        #expect(action("<down>") == .nextItem && action("⌃n") == .nextItem && action("⌃j") == .nextItem)
+        #expect(action("<up>") == .previousItem && action("⌃p") == .previousItem && action("⌃k") == .previousItem)
+        #expect(action("<enter>") == .accept && action("⌘<enter>") == .acceptNewTab)
+        #expect(action("<esc>") == .close && action("⌃c") == .close && action("⌃u") == .clearInput)
+        #expect(action("j") == nil && action("q") == nil)                    // letters type; the documents' keys are not its keys
+        // What opens one is in the menu, so it is there in every view.
+        #expect(b.menuKey(for: .pickFile)?.notation == "cmd-p")
+        #expect(b.menuKey(for: .pickTab)?.notation == "cmd-b")
+        #expect(b.menuKey(for: .pickRecent)?.notation == "cmd-O")
+        // It can be moved to a key of the documents', and the picker's keys rebound.
+        let moved = KeyBindings(overrides: [.all: [("<space>f", "pick-file"), ("<space>", "none"), ("j", "accept")], .picker: [("⌃y", "accept"), ("⌃n", "pick-file")]])
+        #expect(moved.problems == ["[keys] \"j\" = \"accept\": no such action", "[keys.picker] \"⌃n\" = \"pick-file\": no such action"])
+        #expect(type("<space> f", moved) == ["pick files"])
+        if case .action(let a)? = moved.matches(KeyStroke.parse("⌃y")!, scope: .picker).first { #expect(a == .accept) } else { Issue.record("⌃y is not bound") }
+    }
+
     @Test func keysForAnAction() {
         let b = KeyBindings(overrides: [:])
         #expect(b.keys(for: .scrollDown, scope: .all).map(KeyStroke.notation) == ["j", "ctrl-e", "<down>"])

@@ -210,6 +210,15 @@ browser; links to other local files are revealed in Finder rather than launched,
 exactly as a click would; `F` does the same but opens a file viw can show in a new tab.
 Drop files on the window to open them in new tabs.
 
+`⌘P` opens a picker in the middle of the window: type a few letters of a file's name or path and the list narrows
+down to what matches them in order, best first (the start of a word, of a path component or of a camelCase hump
+counts for more, as in fzf; words separated by spaces must all match; a capital makes a word case-sensitive).
+`⌃N` / `⌃P` (or ↓ / ↑, `⌃J` / `⌃K`) move, Enter opens the file in the current tab (so `H` comes back), `⌘Enter` in a
+new tab, Esc closes. The files are those under the document's directory — or, in a git repository, under its root,
+and then what git has or would add, so `.gitignore` is honoured; files viw can show come first. `⌘B` picks among the
+open tabs and `⇧⌘O` among the files opened lately. The picker is drawn inside the window, like the help, so a tiling
+window manager does not get another window to place.
+
 `t` opens a table of contents beside a Markdown document — its headings as a tree — and moves the keyboard into
 it: `j` / `k` move, Enter goes to the heading (and back to the text), `h` / `l` and vim's `zR` / `zM` fold and
 unfold, `/` narrows the headings down, and Esc returns to the text. While you read, the pane marks the section at
@@ -245,6 +254,7 @@ and `#heading` links now land on the heading they name, duplicates (`#setup-1`) 
 | `+` / `-` / `=` | zoom in / out / reset (persisted) |
 | `q` | close the tab; the last one leaves an empty window, and `q` there closes the window (the app quits with its last window) |
 | `Esc` | clear pending count / selection |
+| `⌘P`, `⌘B`, `⇧⌘O` | pickers: open a file by name / go to a tab / open a recent file (type to narrow down, `⌃N` / `⌃P` move, Enter opens, `⌘Enter` in a new tab, Esc closes) |
 | `?` | key help as an overlay (Help › Keyboard Shortcuts, `⌘/`): the current view's keys first, then the common ones, as key caps. `/` filters by key or description (`Esc` clears), `j` / `k` / `d` / `u` / `gg` / `G` scroll when it does not fit; `?` / `Esc` / `q` closes it |
 | `Space`, `n` / `N` | animated images: pause / play, step a frame |
 | `Space`, `j` / `k`, `d` / `u`, `h` / `l`, `m` | video / audio: play / pause, seek 5 s / 30 s, step a frame, mute (`+` / `-` volume) |
@@ -329,8 +339,9 @@ v = "visual-cells"      # sv
 
 - **Sections**: `[keys]` is shared by all document views. The views are `text`, `table`, `json`, `archive`, `pdf`,
   `image`, `diagram` and `media`; their states `text.toc` (the contents pane), `table.visual`, `table.pane` (the
-  detail pane) and `pdf.overview`. `help` (the `?` overlay), `empty` (a window with no tabs) and `menu` (the menu
-  bar) stand on their own. A key is looked up in the most specific section first.
+  detail pane) and `pdf.overview`. `help` (the `?` overlay), `picker`, `empty` (a window with no tabs) and `menu`
+  (the menu bar) stand on their own. A key is looked up in the most specific section first. In `picker` only keys
+  that do not type a character can be bound (the letters go to its input).
 - **Keys**: modifiers are spelled `cmd-` `ctrl-` `alt-` `shift-` (`cmd-shift-r`), so most keys need no quotes; vim's
   `<C-e>` / `<D-k>` / `<S-Tab>` and the symbols `⌘` `⌃` `⌥` `⇧` are read too. A sequence is written in one go (`gg`,
   `]]`, `ctrl-ww`); other keys go by name: `<space>` `<enter>` `<esc>` `<tab>` `<up>` `<down>` `<left>` `<right>`
@@ -375,6 +386,9 @@ Not configurable yet: what is typed into a find / filter field (Enter, Esc) and 
 | `Sources/viw/RichDocument.swift` | doc / odt / rtf / rtfd through NSAttributedString's importers, restyled for the theme |
 | `Sources/viw/VimKeys.swift` | `ViewerCommands`: what a view can be asked to do |
 | `Sources/viw/KeyBindings.swift` | keys as data: key notation, the actions by name, the default tables per view and state with the config's `[keys]` on top, and `VimKeyMap`, which turns key presses (counts, sequences) into actions |
+| `Sources/viw/Fuzzy.swift` | fuzzy matching for the picker: fzf-style scoring and the matched positions, pure functions |
+| `Sources/viw/Picker.swift` | the picker overlay: input, candidate list, matching off the main thread, its own keys (`[keys.picker]`) |
+| `Sources/viw/PickerSources.swift` | where a picker's candidates come from: files (git or a directory walk), tabs, recent files; the recent-files store |
 | `Sources/viw/KeyHelp.swift` | the key bindings as data (keys as ways × counterparts × sequences, an action and a note) for the `?` overlay, the Help menu and `viw -h`, and the overlay that draws them as key caps |
 | `Sources/viw/Toast.swift` | the short-lived "Copied …" pill |
 | `Sources/viw/SingleInstance.swift` | CFMessagePort hand-off from a second `viw` process to the running one |

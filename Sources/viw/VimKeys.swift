@@ -52,6 +52,8 @@ protocol ViewerCommands: AnyObject {
     func selectSheet(offset: Int)
     /// `?`: the key list for the current view.
     func showHelp()
+    /// Open a picker: files, the open tabs, recent files.
+    func pick(_ kind: PickerKind)
     /// Space: play / pause where the view plays something (animated images, media); false → page down.
     func togglePlayback() -> Bool
     /// `m`: mute / unmute (media).
@@ -101,6 +103,9 @@ enum FoldAction {
     case openSubtree, closeSubtree
     case openAll(depth: Int?), closeAll
 }
+
+/// What a picker lists.
+enum PickerKind { case files, tabs, recent }
 
 /// What a visual selection in a table is made of.
 enum VisualMode { case cells, rows, columns }
