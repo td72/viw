@@ -124,6 +124,22 @@ enum KeyHelp {
         ]),
     ]
 
+    /// The pickers: what opens one (in the menu bar, so in every view) and the keys inside.
+    static let pickers = Section(title: "Pickers", scope: .menu, entries: [
+        Entry(do: [.pickFile], "Open a file by name", "under the document's directory, or its git repository"),
+        Entry(do: [.pickTab], "Go to a tab"),
+        Entry(do: [.pickRecent], "Open a recent file"),
+    ])
+
+    static let pickerKeys = Section(title: "In a picker", scope: .picker, entries: [
+        Entry(plain: "type", "Narrow the list down", "fuzzy; words separated by spaces must all match; a capital makes a word case-sensitive"),
+        Entry(do: [.nextItem, .previousItem], "Next / previous"),
+        Entry(do: [.accept], "Open it", "a file: in this tab"),
+        Entry(do: [.acceptNewTab], "Open it in a new tab"),
+        Entry(do: [.clearInput], "Clear the input"),
+        Entry(do: [.close], "Close"),
+    ])
+
     static let text = Section(title: "Text", scope: .text, entries: [
         Entry(plain: "click a link", "Follow the link", "files viw can show open in this tab; others in their app"),
         Entry(plain: "⌘-click a link", "Open it in a new tab"),
@@ -271,7 +287,7 @@ enum KeyHelp {
     ])
 
     /// Every section there is, for `viw -h`.
-    static let all: [Section] = common + [text, toc, tocPane, json, jsonViews, table, tableVisual, tablePane, sheets, archive, pdf, image, diagram, media, emptyWindow, helpKeys]
+    static let all: [Section] = common + [pickers, pickerKeys, text, toc, tocPane, json, jsonViews, table, tableVisual, tablePane, sheets, archive, pdf, image, diagram, media, emptyWindow, helpKeys]
 
     /// `viw -h`.
     static func plainText(_ sections: [Section], bindings: KeyBindings = .shared) -> String {
@@ -322,7 +338,8 @@ final class HelpOverlay: NSView {
             let entries = section.entries.filter { !$0.isUnbound(scope: s) }
             return entries.isEmpty ? nil : .init(section: KeyHelp.Section(title: section.title, scope: s, entries: entries), own: own)
         }
-        blocks = viewSections.compactMap { block($0, own: true) } + (sections + [KeyHelp.helpKeys]).compactMap { block($0, own: false) }
+        blocks = viewSections.compactMap { block($0, own: true) }
+            + (sections + [KeyHelp.pickers, KeyHelp.pickerKeys, KeyHelp.helpKeys]).compactMap { block($0, own: false) }
         super.init(frame: .zero)
         autoresizingMask = [.width, .height]
         wantsLayer = true

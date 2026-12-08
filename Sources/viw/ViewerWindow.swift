@@ -11,6 +11,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
     private let container = NSView()
     private let empty = EmptyView()
     private var help: HelpOverlay?
+    private var picker: PickerOverlay?
 
     var onClose: ((ViewerWindowController) -> Void)?
     var current: DocumentController? { documents.indices.contains(selectedIndex) ? documents[selectedIndex] : nil }
@@ -172,6 +173,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
 
     @objc func toggleHelp(_ sender: Any?) {
         if help != nil { dismissHelp(); return }
+        dismissPicker()
         guard let content = window?.contentView else { return }
         let overlay = HelpOverlay(title: "Keys — \(current?.title ?? "viw")", sections: current == nil ? [] : KeyHelp.common,
                                   viewSections: current?.helpSections ?? [KeyHelp.emptyWindow], scope: current?.keyScope.view ?? .all)
@@ -186,6 +188,44 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
     private func dismissHelp() {
         help?.removeFromSuperview()
         help = nil
+        if let current { current.focus() } else { window?.makeFirstResponder(empty) }
+    }
+
+    // MARK: - Pickers (⌘P files, ⌘B tabs, ⇧⌘O recent files)
+
+    @objc func pickFile(_ sender: Any?) { showPicker(.files) }
+    @objc func pickTab(_ sender: Any?) { showPicker(.tabs) }
+    @objc func pickRecent(_ sender: Any?) { showPicker(.recent) }
+
+    func showPicker(_ kind: PickerKind) {
+        guard let content = window?.contentView else { return }
+        if help != nil { dismissHelp() }
+        dismissPicker()
+        // Enter: in the tab the reader is in (it is in its history then, so `H` comes back);
+        // ⌘Enter, or no tab to be in: a new tab.
+        let open: (URL, PickerAcceptMode) -> Void = { [weak self] url, mode in
+            guard let self else { return }
+            if mode == .here, let doc = self.current { doc.open(url) } else { self.open([url]) }
+        }
+        let source: PickerSource
+        switch kind {
+        case .files: source = PickerSources.files(root: PickerSources.root(for: current?.source.url), open: open)
+        case .tabs: source = PickerSources.tabs(documents.map { ($0.title, $0.source.subtitle) }) { [weak self] i in self?.selectTab(index: i) }
+        case .recent: source = PickerSources.recent(RecentFiles.shared.urls, open: open)
+        }
+        let overlay = PickerOverlay(source: source)
+        overlay.frame = content.bounds
+        overlay.onClose = { [weak self] in self?.dismissPicker() }
+        content.addSubview(overlay)
+        picker = overlay
+        overlay.begin()
+    }
+
+    private func dismissPicker() {
+        guard let overlay = picker else { return }
+        picker = nil
+        overlay.end()
+        overlay.removeFromSuperview()
         if let current { current.focus() } else { window?.makeFirstResponder(empty) }
     }
 

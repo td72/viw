@@ -126,6 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(file, "New Window", #selector(ViewerWindowController.newWindow(_:)), .newWindow)
         add(file, "New Tab…", #selector(showOpenPanel), .newTab)
         add(file, "Open…", #selector(showOpenPanel), .open)
+        add(file, "Open Quickly…", #selector(ViewerWindowController.pickFile(_:)), .pickFile)
+        add(file, "Open Recent…", #selector(ViewerWindowController.pickRecent(_:)), .pickRecent)
         add(file, "Reload", #selector(ViewerWindowController.reloadDocument(_:)), .reload)
         add(file, "Reveal in Finder", #selector(ViewerWindowController.revealInFinder(_:)), .revealInFinder)
         file.addItem(.separator())
@@ -168,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowMenu.addItem(.separator())
         add(windowMenu, "Show Next Tab", #selector(ViewerWindowController.selectNextTab(_:)), .nextTab)
         add(windowMenu, "Show Previous Tab", #selector(ViewerWindowController.selectPreviousTab(_:)), .previousTab)
+        add(windowMenu, "Go to Tab…", #selector(ViewerWindowController.pickTab(_:)), .pickTab)
         main.addItem(submenu(windowMenu, title: "Window"))
         NSApp.windowsMenu = windowMenu
 
@@ -266,6 +269,7 @@ if args.first == "--actions" {
     list("document views ([keys], [keys.text], [keys.table], …):", .all)
     list("\nmenu bar ([keys.menu], or a ⌘ key in [keys]), besides the above:", .menu, except: Set(KeyAction.allCases.filter { $0.isValid(in: .all) }))
     list("\nhelp overlay ([keys.help]):", .help)
+    list("\npicker ([keys.picker]; only keys that do not type a character):", .picker)
     list("\nempty window ([keys.empty]):", .empty)
     print("\n\"\(KeyBindings.unbind)\" unbinds a key.")
     exit(0)

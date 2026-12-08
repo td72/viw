@@ -56,6 +56,8 @@ protocol ViewerCommands: AnyObject {
     func selectSheet(offset: Int)
     /// `?`: the key list for the current view.
     func showHelp()
+    /// Open a picker: files, the open tabs, recent files.
+    func pick(_ kind: PickerKind)
     /// Space: play / pause where the view plays something (animated images, media); false → page down.
     func togglePlayback() -> Bool
     /// `m`: mute / unmute (media).
@@ -106,6 +108,9 @@ enum FoldAction {
     case openSubtree, closeSubtree
     case openAll(depth: Int?), closeAll
 }
+
+/// What a picker lists.
+enum PickerKind { case files, tabs, recent }
 
 /// Where `⌃w` sends the keyboard: the other pane (there are two: `next` and `previous` are
 /// the same move), or the one in a direction, if there is one that way.

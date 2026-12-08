@@ -297,13 +297,13 @@ enum KeyScope: String, CaseIterable {
     case pdf
     case pdfOverview = "pdf.overview"
     case image, diagram, media
-    /// The `?` overlay, a window with no tabs and the menu bar: each on its own.
-    case help, empty, menu
+    /// The `?` overlay, the picker, a window with no tabs and the menu bar: each on its own.
+    case help, picker, empty, menu
 
     /// The scope a key falls back to when this one has nothing for it.
     var parent: KeyScope? {
         switch self {
-        case .all, .help, .empty, .menu: return nil
+        case .all, .help, .picker, .empty, .menu: return nil
         case .textTOC: return .text
         case .tableVisual, .tablePane: return .table
         case .pdfOverview: return .pdf
@@ -422,20 +422,35 @@ enum KeyAction: String, CaseIterable {
     case minimize
     case hide
     case quit
-    // The `?` overlay's own.
+    // The pickers: what opens one (files under the document's directory or repository, the
+    // open tabs, files opened lately) …
+    case pickFile = "pick-file"
+    case pickTab = "pick-tab"
+    case pickRecent = "pick-recent"
+    // … and the keys inside one, where the letters go to the input.
+    case nextItem = "next-item"
+    case previousItem = "previous-item"
+    case accept
+    case acceptNewTab = "accept-new-tab"
+    case clearInput = "clear-input"
+    // The `?` overlay's and the picker's own.
     case close
 
     static let menuOnly: Set<KeyAction> = [.newWindow, .newTab, .revealInFinder, .closeWindow, .selectAll, .findBar, .useSelectionForFind, .fullScreen, .minimize, .hide, .quit]
     static let ofHelp: Set<KeyAction> = [.scrollDown, .scrollUp, .halfPageDown, .halfPageUp, .pageDown, .pageUp, .goTop, .goBottom, .filter, .close, .back]
     static let ofEmptyWindow: Set<KeyAction> = [.open, .help, .closeTab]
+    static let ofPicker: Set<KeyAction> = [.nextItem, .previousItem, .pageDown, .pageUp, .accept, .acceptNewTab, .clearInput, .close]
+    /// Only an overlay does these: not a document, not the menu.
+    private static let overlayOnly: Set<KeyAction> = [.nextItem, .previousItem, .accept, .acceptNewTab, .clearInput, .close]
 
     /// Whether a section of the config may bind a key to it.
     func isValid(in scope: KeyScope) -> Bool {
         switch scope.root {
         case .help: return Self.ofHelp.contains(self)
         case .empty: return Self.ofEmptyWindow.contains(self)
-        case .menu: return self != .close
-        default: return self != .close && !Self.menuOnly.contains(self)
+        case .picker: return Self.ofPicker.contains(self)
+        case .menu: return !Self.overlayOnly.contains(self)
+        default: return !Self.overlayOnly.contains(self) && !Self.menuOnly.contains(self)
         }
     }
 
@@ -526,7 +541,11 @@ enum KeyAction: String, CaseIterable {
         case .zoomOut: c.zoom(-1)
         case .zoomReset: c.resetZoom()
         case .help: c.showHelp()
-        case .newWindow, .newTab, .revealInFinder, .closeWindow, .selectAll, .findBar, .useSelectionForFind, .fullScreen, .minimize, .hide, .quit, .close:
+        case .pickFile: c.pick(.files)
+        case .pickTab: c.pick(.tabs)
+        case .pickRecent: c.pick(.recent)
+        case .newWindow, .newTab, .revealInFinder, .closeWindow, .selectAll, .findBar, .useSelectionForFind, .fullScreen, .minimize, .hide, .quit, .close,
+             .nextItem, .previousItem, .accept, .acceptNewTab, .clearInput:
             return false // not a document's: the menu item or the overlay does it
         }
         return true
@@ -788,6 +807,14 @@ final class KeyBindings {
             ("/", .filter), ("?", .close), ("q", .close), ("<enter>", .close), ("<esc>", .back), ("⌃[", .back),
         ],
         .empty: [("o", .open), ("?", .help), ("q", .closeTab)],
+        // Only keys that do not type: letters go to the input.
+        .picker: [
+            ("<down>", .nextItem), ("<up>", .previousItem), ("⌃n", .nextItem), ("⌃p", .previousItem), ("⌃j", .nextItem), ("⌃k", .previousItem),
+            ("<pagedown>", .pageDown), ("<pageup>", .pageUp),
+            ("<enter>", .accept), ("⌘<enter>", .acceptNewTab),
+            ("<esc>", .close), ("⌃[", .close), ("⌃c", .close),
+            ("⌃u", .clearInput),
+        ],
         .menu: [
             ("⌘h", .hide), ("⌘q", .quit),
             ("⌘n", .newWindow), ("⌘t", .newTab), ("⌘o", .open), ("⌘r", .reload), ("⌘R", .revealInFinder), ("⌘w", .closeTab), ("⌘W", .closeWindow),
@@ -795,6 +822,8 @@ final class KeyBindings {
             ("⌘+", .zoomIn), ("⌘-", .zoomOut), ("⌘0", .zoomReset),
             ("⌘D", .panePosition), ("⌘P", .pageMode), ("⌘T", .overview), ("⌘]", .nextSheet), ("⌘[", .previousSheet),
             ("⌃⌘f", .fullScreen), ("⌘m", .minimize), ("⌘}", .nextTab), ("⌘{", .previousTab), ("⌘/", .help),
+            // The pickers: in the menu, so that they are there in every view and in an empty window.
+            ("⌘p", .pickFile), ("⌘b", .pickTab), ("⌘O", .pickRecent),
         ],
     ]
 }
