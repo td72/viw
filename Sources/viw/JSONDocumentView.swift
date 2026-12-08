@@ -26,6 +26,9 @@ final class JSONDocumentView: NSObject, DocumentView, NSOutlineViewDataSource, N
     private var font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
     private var paneEnabled = true
     private var paneSize: CGFloat = 320
+    /// True while the halves are being put where `paneSize` says: only a divider the reader
+    /// drags changes `paneSize` (taking it back from our own layouts made the pane shrink).
+    private var placingPane = false
     private var matches: [JSONNode] = []
     private var matchIndex = 0
     private var searchOrigin: JSONNode?
@@ -156,7 +159,10 @@ final class JSONDocumentView: NSObject, DocumentView, NSOutlineViewDataSource, N
         guard !pane.isHidden else { scrollView.frame = b; return }
         let d = split.dividerThickness
         let total = split.isVertical ? b.width : b.height
-        let position = max(total * 0.3, total - paneSize).rounded()
+        // The pane gets `paneSize` exactly (the divider sits before it), up to 70 % of the room.
+        let position = max(total * 0.3, total - paneSize - d).rounded()
+        placingPane = true
+        defer { placingPane = false }
         if split.isVertical {
             scrollView.frame = NSRect(x: 0, y: 0, width: position, height: b.height)
             pane.frame = NSRect(x: position + d, y: 0, width: max(0, total - position - d), height: b.height)
@@ -170,7 +176,7 @@ final class JSONDocumentView: NSObject, DocumentView, NSOutlineViewDataSource, N
     func splitView(_ splitView: NSSplitView, resizeSubviewsWithOldSize oldSize: NSSize) { placeHalves() }
 
     func splitViewDidResizeSubviews(_ notification: Notification) {
-        if !pane.isHidden { // the user dragged the divider
+        if !placingPane, !pane.isHidden, split.isDividerBeingDragged { // the reader moved the divider
             let current = split.isVertical ? pane.frame.width : pane.frame.height
             if current > 40 { paneSize = current }
         }
@@ -188,6 +194,9 @@ final class JSONDocumentView: NSObject, DocumentView, NSOutlineViewDataSource, N
 
     func focus() { root.window?.makeFirstResponder(outline) }
 
+    /// The pane's width (right) or height (bottom) on screen; nil while it is hidden (tests).
+    var paneSizeOnScreen: CGFloat? { pane.isHidden ? nil : (split.isVertical ? pane.frame.width : pane.frame.height) }
+
     // MARK: - Loading
 
     func load(source: Source, kind: FileKind, theme: Theme, preserveScroll: Bool) {
@@ -197,7 +206,9 @@ final class JSONDocumentView: NSObject, DocumentView, NSOutlineViewDataSource, N
         if split.isVertical != theme.detailPaneOnRight {
             split.isVertical = theme.detailPaneOnRight
             paneSize = theme.detailPaneOnRight ? 320 : 180
+            placingPane = true
             split.adjustSubviews()
+            placingPane = false
         }
         // A reload keeps the selection, what is unfolded and the scroll position.
         let remember = preserveScroll && tree != nil
@@ -366,7 +377,9 @@ final class JSONDocumentView: NSObject, DocumentView, NSOutlineViewDataSource, N
         }
         if pane.isHidden == show {
             pane.isHidden = !show
-            split.adjustSubviews()
+            placingPane = true
+            split.adjustSubviews() // lays the halves out by proportion first; `layout` then puts them right
+            placingPane = false
             layout()
         }
     }
