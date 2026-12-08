@@ -219,6 +219,9 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
         layoutPane()
     }
 
+    /// The keyboard is in the detail pane (tests).
+    var detailHasKeyboard: Bool { root.window?.firstResponder === detail }
+
     /// The pane's width (right) or height (bottom) on screen; nil while it is hidden (tests).
     var detailPaneSize: CGFloat? { pane.isHidden ? nil : (split.isVertical ? pane.frame.width : pane.frame.height) }
 
@@ -648,7 +651,23 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
         if !detailEnabled { focus() }
     }
 
-    /// Enter / i / ⌃w w: grid ⇄ pane (opening the pane on the first row if nothing is selected).
+    /// `⌃w` + `w` / `p`: the other of the two (opening the pane if it is closed). `⌃w` + a
+    /// direction: the pane when it lies that way, the grid when it lies the other way; with
+    /// the pane closed there is nothing in any direction.
+    func focusPane(_ direction: PaneDirection) {
+        let inPane = root.window?.firstResponder === detail
+        switch direction {
+        case .next, .previous:
+            switchPane()
+        case .left, .right, .up, .down:
+            guard !pane.isHidden else { return }
+            let towardsPane: PaneDirection = split.isVertical ? .right : .down
+            let towardsGrid: PaneDirection = split.isVertical ? .left : .up
+            if (direction == towardsPane && !inPane) || (direction == towardsGrid && inPane) { switchPane() }
+        }
+    }
+
+    /// Enter / i: grid ⇄ pane (opening the pane on the first row if nothing is selected).
     func switchPane() {
         if root.window?.firstResponder === detail {
             columnIndex = fieldIndex // and the grid picks up the pane's field cursor
@@ -1191,6 +1210,7 @@ final class PaneCommands: ViewerCommands {
     func clearSelection() { forward.clearSelection() }
     func toggleDetail() { forward.toggleDetail() }
     func switchPane() { forward.switchPane() }
+    func focusPane(_ direction: PaneDirection) { forward.focusPane(direction) }
     func togglePanePosition() { forward.togglePanePosition() }
     func togglePageMode() { forward.togglePageMode() }
     func toggleThumbnails() { forward.toggleThumbnails() }

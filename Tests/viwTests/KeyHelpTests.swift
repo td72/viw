@@ -11,7 +11,9 @@ import Testing
         let lines = KeyHelp.Entry(do: [.scrollDown, .scrollUp], "Line down / up")
         #expect(lines.keysText(scope: .all, bindings: defaults) == "j / k   ⌃e / ⌃y   ↓ / ↑")
         // Many keys for one action: three ways at most.
-        #expect(KeyHelp.Entry(do: [.switchPane], "Into the pane").groups(scope: .all, bindings: defaults) == [[["Enter"]], [["i"]], [["⌃w", "w"]]])
+        #expect(KeyHelp.Entry(do: [.switchPane], "Into the pane").groups(scope: .all, bindings: defaults) == [[["Enter"]], [["i"]]])
+        #expect(KeyHelp.Entry(do: [.focusLeft, .focusRight], "Panes").keysText(scope: .all, bindings: defaults) == "⌃wh / ⌃wl   ⌃w⌃h / ⌃w⌃l")
+        #expect(KeyHelp.Entry(do: [.pageDown, .pageUp], "Pages").groups(scope: .all, bindings: defaults).count == 3)   // many keys: three ways at most
         // A scope shows what is in force there.
         #expect(KeyHelp.Entry(do: [.nextSheet, .previousSheet], "Sheets").keysText(scope: .table, bindings: defaults) == "] / [")
         #expect(KeyHelp.Entry(do: [.nextSheet, .previousSheet], "Sheets").isUnbound(scope: .text, bindings: defaults)) // `]]` took `]`
