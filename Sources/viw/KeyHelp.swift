@@ -124,11 +124,11 @@ enum KeyHelp {
         ]),
     ]
 
-    /// The pickers: what opens one (in the menu bar, so in every view) and the keys inside.
-    static let pickers = Section(title: "Pickers", scope: .menu, entries: [
+    /// The picker: what opens it and the keys inside.
+    static let pickers = Section(title: "Picker", scope: .all, entries: [
         Entry(do: [.pickFile], "Open a file by name", "under the document's directory, or its git repository"),
-        Entry(do: [.pickTab], "Go to a tab"),
-        Entry(do: [.pickRecent], "Open a recent file"),
+        Entry(plain: "@", "… the open tabs instead", "as the first character of the input"),
+        Entry(plain: "!", "… the files opened lately instead"),
     ])
 
     static let pickerKeys = Section(title: "In a picker", scope: .picker, entries: [
@@ -275,6 +275,7 @@ enum KeyHelp {
     /// A window with no tabs.
     static let emptyWindow = Section(title: "Empty window", scope: .empty, entries: [
         Entry(do: [.open], "Open a file"),
+        Entry(do: [.pickFile], "Open a file by name"),
         Entry(do: [.help], "This help"),
         Entry(do: [.closeTab], "Close the window", "close_empty in the config decides"),
     ])

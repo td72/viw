@@ -51,6 +51,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
         empty.autoresizingMask = [.width, .height]
         empty.onOpen = { AppDelegate.shared?.showOpenPanel() }
         empty.onHelp = { [weak self] in self?.toggleHelp(nil) }
+        empty.onPick = { [weak self] in self?.showPicker($0) }
         empty.onClose = { [weak self] in self?.closeTab(nil) } // honours close_empty
         content.addSubview(container)
         content.addSubview(tabBar)
@@ -191,7 +192,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
         if let current { current.focus() } else { window?.makeFirstResponder(empty) }
     }
 
-    // MARK: - Pickers (⌘P files, ⌘B tabs, ⇧⌘O recent files)
+    // MARK: - Picker (`:`; one dialog, the input's prefix chooses among files, tabs, recent files)
 
     @objc func pickFile(_ sender: Any?) { showPicker(.files) }
     @objc func pickTab(_ sender: Any?) { showPicker(.tabs) }
@@ -202,18 +203,20 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
         if help != nil { dismissHelp() }
         dismissPicker()
         // Enter: in the tab the reader is in (it is in its history then, so `H` comes back);
-        // ⌘Enter, or no tab to be in: a new tab.
+        // `⌃t`, or no tab to be in: a new tab.
         let open: (URL, PickerAcceptMode) -> Void = { [weak self] url, mode in
             guard let self else { return }
             if mode == .here, let doc = self.current { doc.open(url) } else { self.open([url]) }
         }
-        let source: PickerSource
-        switch kind {
-        case .files: source = PickerSources.files(root: PickerSources.root(for: current?.source.url), open: open)
-        case .tabs: source = PickerSources.tabs(documents.map { ($0.title, $0.source.subtitle) }) { [weak self] i in self?.selectTab(index: i) }
-        case .recent: source = PickerSources.recent(RecentFiles.shared.urls, open: open)
+        let root = PickerSources.root(for: current?.source.url)
+        let tabs = documents.map { ($0.title, $0.source.subtitle) }
+        let overlay = PickerOverlay(kind: kind) { [weak self] kind in
+            switch kind {
+            case .files: return PickerSources.files(root: root, open: open)
+            case .tabs: return PickerSources.tabs(tabs) { self?.selectTab(index: $0) }
+            case .recent: return PickerSources.recent(RecentFiles.shared.urls, open: open)
+            }
         }
-        let overlay = PickerOverlay(source: source)
         overlay.frame = content.bounds
         overlay.onClose = { [weak self] in self?.dismissPicker() }
         content.addSubview(overlay)
@@ -363,9 +366,10 @@ final class TabBarView: NSView {
     }
 }
 
-/// What an empty window shows: the name and how to fill it. Takes `o`, `?` and `q`.
+/// What an empty window shows: the name and how to fill it. Takes `o`, `:`, `?` and `q`.
 final class EmptyView: NSView {
     var onOpen: (() -> Void)?
+    var onPick: ((PickerKind) -> Void)?
     var onHelp: (() -> Void)?
     var onClose: (() -> Void)?
     var closeHint = "? shows the keys, q closes the window." { didSet { needsDisplay = true } }
@@ -381,7 +385,7 @@ final class EmptyView: NSView {
         let text = NSMutableAttributedString(string: "viw\n", attributes: [
             .font: NSFont.systemFont(ofSize: 28, weight: .semibold), .foregroundColor: NSColor.tertiaryLabelColor, .paragraphStyle: para,
         ])
-        text.append(NSAttributedString(string: "Drop a file here, press o to open one,\nor run  viw FILE  in a terminal.\n" + closeHint, attributes: [
+        text.append(NSAttributedString(string: "Drop a file here, press o to open one (: by name),\nor run  viw FILE  in a terminal.\n" + closeHint, attributes: [
             .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: para,
         ]))
         let size = text.boundingRect(with: NSSize(width: bounds.width - 40, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin]).size
@@ -395,6 +399,9 @@ final class EmptyView: NSView {
         let handled = keys.handle(event, scope: .empty) { [self] action, _ in
             switch action {
             case .open: onOpen?()
+            case .pickFile: onPick?(.files)
+            case .pickTab: onPick?(.tabs)
+            case .pickRecent: onPick?(.recent)
             case .help: onHelp?()
             case .closeTab: onClose?()
             default: return false

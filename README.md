@@ -210,14 +210,16 @@ browser; links to other local files are revealed in Finder rather than launched,
 exactly as a click would; `F` does the same but opens a file viw can show in a new tab.
 Drop files on the window to open them in new tabs.
 
-`⌘P` opens a picker in the middle of the window: type a few letters of a file's name or path and the list narrows
+`:` opens a picker in the middle of the window: type a few letters of a file's name or path and the list narrows
 down to what matches them in order, best first (the start of a word, of a path component or of a camelCase hump
 counts for more, as in fzf; words separated by spaces must all match; a capital makes a word case-sensitive).
-`⌃N` / `⌃P` (or ↓ / ↑, `⌃J` / `⌃K`) move, Enter opens the file in the current tab (so `H` comes back), `⌘Enter` in a
+`⌃N` / `⌃P` (or ↓ / ↑, `⌃J` / `⌃K`) move, Enter opens the file in the current tab (so `H` comes back), `⌃T` in a
 new tab, Esc closes. The files are those under the document's directory — or, in a git repository, under its root,
-and then what git has or would add, so `.gitignore` is honoured; files viw can show come first. `⌘B` picks among the
-open tabs and `⇧⌘O` among the files opened lately. The picker is drawn inside the window, like the help, so a tiling
-window manager does not get another window to place.
+and then what git has or would add, so `.gitignore` is honoured; files viw can show come first. Start the input
+with `@` for the open tabs or `!` for the files opened lately instead (the footer of the empty picker lists the
+prefixes). `pick-tab` and `pick-recent` open it with the prefix already there; they have no key until the config gives
+them one, and neither does the menu (File › Open Quickly…, Open Recent…, Window › Go to Tab…). The picker is drawn
+inside the window, like the help, so a tiling window manager does not get another window to place.
 
 `t` opens a table of contents beside a Markdown document — its headings as a tree — and moves the keyboard into
 it: `j` / `k` move, Enter goes to the heading (and back to the text), `h` / `l` and vim's `zR` / `zM` fold and
@@ -255,7 +257,7 @@ and `#heading` links now land on the heading they name, duplicates (`#setup-1`) 
 | `+` / `-` / `=` | zoom in / out / reset (persisted) |
 | `q` | close the tab; the last one leaves an empty window, and `q` there closes the window (the app quits with its last window) |
 | `Esc` | clear pending count / selection |
-| `⌘P`, `⌘B`, `⇧⌘O` | pickers: open a file by name / go to a tab / open a recent file (type to narrow down, `⌃N` / `⌃P` move, Enter opens, `⌘Enter` in a new tab, Esc closes) |
+| `:` | picker: open a file by name; `@` first in the input for the open tabs, `!` for recent files (type to narrow down, `⌃N` / `⌃P` move, Enter opens, `⌃T` in a new tab, Esc closes) |
 | `?` | key help as an overlay (Help › Keyboard Shortcuts, `⌘/`): the current view's keys first, then the common ones, as key caps. `/` filters by key or description (`Esc` clears), `j` / `k` / `d` / `u` / `gg` / `G` scroll when it does not fit; `?` / `Esc` / `q` closes it |
 | `Space`, `n` / `N` | animated images: pause / play, step a frame |
 | `Space`, `j` / `k`, `d` / `u`, `h` / `l`, `m` | video / audio: play / pause, seek 5 s / 30 s, step a frame, mute (`+` / `-` volume) |

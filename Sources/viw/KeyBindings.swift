@@ -438,7 +438,7 @@ enum KeyAction: String, CaseIterable {
 
     static let menuOnly: Set<KeyAction> = [.newWindow, .newTab, .revealInFinder, .closeWindow, .selectAll, .findBar, .useSelectionForFind, .fullScreen, .minimize, .hide, .quit]
     static let ofHelp: Set<KeyAction> = [.scrollDown, .scrollUp, .halfPageDown, .halfPageUp, .pageDown, .pageUp, .goTop, .goBottom, .filter, .close, .back]
-    static let ofEmptyWindow: Set<KeyAction> = [.open, .help, .closeTab]
+    static let ofEmptyWindow: Set<KeyAction> = [.open, .pickFile, .pickTab, .pickRecent, .help, .closeTab]
     static let ofPicker: Set<KeyAction> = [.nextItem, .previousItem, .pageDown, .pageUp, .accept, .acceptNewTab, .clearInput, .close]
     /// Only an overlay does these: not a document, not the menu.
     private static let overlayOnly: Set<KeyAction> = [.nextItem, .previousItem, .accept, .acceptNewTab, .clearInput, .close]
@@ -783,7 +783,7 @@ final class KeyBindings {
             ("<tab>", .nextTab), ("⇧<tab>", .previousTab), ("gt", .goTab), ("gT", .previousTab),
             ("⌘1", .tab1), ("⌘2", .tab2), ("⌘3", .tab3), ("⌘4", .tab4), ("⌘5", .tab5), ("⌘6", .tab6), ("⌘7", .tab7), ("⌘8", .tab8), ("⌘9", .lastTab),
             ("+", .zoomIn), ("⇧=", .zoomIn), ("-", .zoomOut), ("=", .zoomReset),
-            ("?", .help),
+            (":", .pickFile), ("?", .help),
         ],
         // A second `]` / `[` instead of the sheet keys: text has headings, not sheets.
         .text: [("]]", .nextHeading), ("[[", .previousHeading)],
@@ -806,12 +806,12 @@ final class KeyBindings {
             ("gg", .goTop), ("G", .goBottom), ("<home>", .goTop), ("<end>", .goBottom),
             ("/", .filter), ("?", .close), ("q", .close), ("<enter>", .close), ("<esc>", .back), ("⌃[", .back),
         ],
-        .empty: [("o", .open), ("?", .help), ("q", .closeTab)],
+        .empty: [("o", .open), (":", .pickFile), ("?", .help), ("q", .closeTab)],
         // Only keys that do not type: letters go to the input.
         .picker: [
             ("<down>", .nextItem), ("<up>", .previousItem), ("⌃n", .nextItem), ("⌃p", .previousItem), ("⌃j", .nextItem), ("⌃k", .previousItem),
             ("<pagedown>", .pageDown), ("<pageup>", .pageUp),
-            ("<enter>", .accept), ("⌘<enter>", .acceptNewTab),
+            ("<enter>", .accept), ("⌃t", .acceptNewTab),
             ("<esc>", .close), ("⌃[", .close), ("⌃c", .close),
             ("⌃u", .clearInput),
         ],
@@ -822,8 +822,6 @@ final class KeyBindings {
             ("⌘+", .zoomIn), ("⌘-", .zoomOut), ("⌘0", .zoomReset),
             ("⌘D", .panePosition), ("⌘P", .pageMode), ("⌘T", .overview), ("⌘]", .nextSheet), ("⌘[", .previousSheet),
             ("⌃⌘f", .fullScreen), ("⌘m", .minimize), ("⌘}", .nextTab), ("⌘{", .previousTab), ("⌘/", .help),
-            // The pickers: in the menu, so that they are there in every view and in an empty window.
-            ("⌘p", .pickFile), ("⌘b", .pickTab), ("⌘O", .pickRecent),
         ],
     ]
 }

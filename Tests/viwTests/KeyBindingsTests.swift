@@ -273,13 +273,17 @@ import Testing
         }
         #expect(action("<down>") == .nextItem && action("⌃n") == .nextItem && action("⌃j") == .nextItem)
         #expect(action("<up>") == .previousItem && action("⌃p") == .previousItem && action("⌃k") == .previousItem)
-        #expect(action("<enter>") == .accept && action("⌘<enter>") == .acceptNewTab)
+        #expect(action("<enter>") == .accept && action("⌃t") == .acceptNewTab)
         #expect(action("<esc>") == .close && action("⌃c") == .close && action("⌃u") == .clearInput)
         #expect(action("j") == nil && action("q") == nil)                    // letters type; the documents' keys are not its keys
-        // What opens one is in the menu, so it is there in every view.
-        #expect(b.menuKey(for: .pickFile)?.notation == "cmd-p")
-        #expect(b.menuKey(for: .pickTab)?.notation == "cmd-b")
-        #expect(b.menuKey(for: .pickRecent)?.notation == "cmd-O")
+        // `:` opens it in every view and in an empty window; nothing of it is on ⌘ unless the config says so.
+        #expect(type(":", b) == ["pick files"])
+        if case .action(let a)? = b.matches(KeyStroke.parse(":")!, scope: .empty).first { #expect(a == .pickFile) } else { Issue.record(": is not bound in an empty window") }
+        for action in [KeyAction.pickFile, .pickTab, .pickRecent] { #expect(b.menuKey(for: action) == nil) }
+        #expect(KeyBindings(overrides: [.menu: [("⌘p", "pick-tab")]]).menuKey(for: .pickTab)?.notation == "cmd-p")
+        // The first character of the input says which list.
+        #expect(PickerKind.parse("conf sw") == (.files, "conf sw") && PickerKind.parse("") == (.files, ""))
+        #expect(PickerKind.parse("@read") == (.tabs, "read") && PickerKind.parse("!") == (.recent, ""))
         // It can be moved to a key of the documents', and the picker's keys rebound.
         let moved = KeyBindings(overrides: [.all: [("<space>f", "pick-file"), ("<space>", "none"), ("j", "accept")], .picker: [("⌃y", "accept"), ("⌃n", "pick-file")]])
         #expect(moved.problems == ["[keys] \"j\" = \"accept\": no such action", "[keys.picker] \"⌃n\" = \"pick-file\": no such action"])
