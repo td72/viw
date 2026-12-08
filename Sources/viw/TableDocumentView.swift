@@ -17,6 +17,10 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
     private let detail = VimTextView(usingTextLayoutManager: false)
     private var detailEnabled = true
     private var detailSize: CGFloat = 320 // pane width (right) or height (bottom)
+    /// True while the pane is being put where `detailSize` says. Only a divider the reader
+    /// drags changes `detailSize`: taking the size back from a layout of ours loses a little
+    /// each time, and the pane shrank with every reload.
+    private var placingPane = false
     private var paneCommands: PaneCommands?
     /// One entry per column: the "name  value" line's range in the pane text, and the value's range.
     private var fieldRanges: [(line: NSRange, value: NSRange)] = []
@@ -201,12 +205,22 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
         searchField.autoresizingMask = [.width]
         split.frame = NSRect(x: 0, y: bottom, width: b.width, height: b.height - top - bottom)
         footer.frame = NSRect(x: 0, y: 4, width: b.width, height: 16)
-        if !pane.isHidden {
-            let total = split.isVertical ? split.bounds.width : split.bounds.height
-            split.setPosition(max(total * 0.3, total - detailSize), ofDividerAt: 0)
-            layoutPane()
-        }
+        placePane()
     }
+
+    /// Put the divider where the pane gets `detailSize` exactly (the divider sits before
+    /// it), up to 70 % of the room.
+    private func placePane() {
+        guard !pane.isHidden else { return }
+        let total = split.isVertical ? split.bounds.width : split.bounds.height
+        placingPane = true
+        split.setPosition(max(total * 0.3, total - detailSize - split.dividerThickness), ofDividerAt: 0)
+        placingPane = false
+        layoutPane()
+    }
+
+    /// The pane's width (right) or height (bottom) on screen; nil while it is hidden (tests).
+    var detailPaneSize: CGFloat? { pane.isHidden ? nil : (split.isVertical ? pane.frame.width : pane.frame.height) }
 
     private static let paneTitleHeight: CGFloat = 30
 
@@ -231,7 +245,9 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
         if split.isVertical != theme.detailPaneOnRight {
             split.isVertical = theme.detailPaneOnRight
             detailSize = theme.detailPaneOnRight ? 320 : 180
+            placingPane = true
             split.adjustSubviews()
+            placingPane = false
         }
 
         endVisual(redraw: false)
@@ -531,7 +547,18 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
 
     var currentColumn: Int { columnIndex }
 
-    func splitViewDidResizeSubviews(_ notification: Notification) { layoutPane() }
+    func splitViewDidResizeSubviews(_ notification: Notification) {
+        guard !placingPane else { return }
+        if !pane.isHidden, split.isDividerBeingDragged {
+            // The reader moved the divider: that is the size to keep.
+            detailSize = split.isVertical ? pane.frame.width : pane.frame.height
+            layoutPane()
+        } else {
+            // The split view resized its halves itself (the window changed size): its own
+            // arithmetic can be a point off, so the pane is put back at its size.
+            placePane()
+        }
+    }
 
     // MARK: - Detail pane
 
@@ -541,9 +568,6 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
         let row = table.selectedRow
         let show = detailEnabled && row >= 0 && row < rowCount
         if show {
-            if !pane.isHidden { // keep the size the user dragged to
-                detailSize = split.isVertical ? pane.frame.width : pane.frame.height
-            }
             let f = NumberFormatter()
             f.numberStyle = .decimal
             paneTitle.stringValue = "ROW \(f.string(from: (original(row) + 1) as NSNumber)!) / \(f.string(from: data.rows.count as NSNumber)!)"
@@ -579,7 +603,9 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
         }
         if pane.isHidden == show {
             pane.isHidden = !show
+            placingPane = true
             split.adjustSubviews()
+            placingPane = false
             layout()
         }
         if show { // always start at the first column, whatever the pane was scrolled to
@@ -1207,4 +1233,10 @@ final class VimTableView: NSTableView {
 
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+extension NSSplitView {
+    /// The reader is dragging a divider right now — not the edge of the window, which also
+    /// arrives as a mouse drag and resizes the panes.
+    var isDividerBeingDragged: Bool { NSApp.currentEvent?.type == .leftMouseDragged && window?.inLiveResize != true }
 }
