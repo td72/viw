@@ -9,8 +9,18 @@ import Testing
         return url
     }
 
-    /// Long enough for the watcher's debounce and its reopening after a replaced file.
+    /// Long enough for the watcher's debounce: for checking that nothing was reported.
     private func settle() async throws { try await Task.sleep(nanoseconds: 500_000_000) }
+
+    /// Wait for `condition`, for as long as a slow machine may need (the watcher reopens a
+    /// replaced or missing file on a timer); false when it never came true.
+    private func wait(for condition: () -> Bool) async throws -> Bool {
+        for _ in 0..<200 {
+            if condition() { return true }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        return condition()
+    }
 
     @Test func touchingTheAccessTimeIsNotAChange() async throws {
         let url = try temporaryFile("one\n")
@@ -33,18 +43,17 @@ import Testing
         try handle.seekToEnd()
         try handle.write(contentsOf: Data("two\n".utf8))
         try handle.close()
-        try await settle()
-        #expect(changes == 1)
+        #expect(try await wait { changes == 1 })
 
         // Replaced by an atomic save (another file under the same name).
         try "three, and longer\n".write(to: url, atomically: true, encoding: .utf8)
-        try await settle()
+        #expect(try await wait { changes == 2 })
+        try await settle()                  // … and once only: the reopened watcher does not report it again
         #expect(changes == 2)
 
         // Still watching the new file.
         try "four\n".write(to: url, atomically: false, encoding: .utf8)
-        try await settle()
-        #expect(changes == 3)
+        #expect(try await wait { changes == 3 })
     }
 
     @Test func aFileThatGoesAndComesBack() async throws {
@@ -54,10 +63,10 @@ import Testing
         let watcher = FileWatcher(path: url.path) { changes += 1 }
         defer { _ = watcher }
         try FileManager.default.removeItem(at: url)
-        try await settle()
-        #expect(changes == 1)               // gone: the owner hears (and shows that it cannot be read)
+        #expect(try await wait { changes == 1 })    // gone: the owner hears (and shows that it cannot be read)
         try "back\n".write(to: url, atomically: false, encoding: .utf8)
+        #expect(try await wait { changes == 2 })    // and again when it is there again
         try await settle()
-        #expect(changes == 2)               // and again when it is there again
+        #expect(changes == 2)
     }
 }

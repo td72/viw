@@ -205,14 +205,18 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
         searchField.autoresizingMask = [.width]
         split.frame = NSRect(x: 0, y: bottom, width: b.width, height: b.height - top - bottom)
         footer.frame = NSRect(x: 0, y: 4, width: b.width, height: 16)
-        if !pane.isHidden {
-            // The pane gets `detailSize` exactly (the divider sits before it), up to 70 % of the room.
-            let total = split.isVertical ? split.bounds.width : split.bounds.height
-            placingPane = true
-            split.setPosition(max(total * 0.3, total - detailSize - split.dividerThickness), ofDividerAt: 0)
-            placingPane = false
-            layoutPane()
-        }
+        placePane()
+    }
+
+    /// Put the divider where the pane gets `detailSize` exactly (the divider sits before
+    /// it), up to 70 % of the room.
+    private func placePane() {
+        guard !pane.isHidden else { return }
+        let total = split.isVertical ? split.bounds.width : split.bounds.height
+        placingPane = true
+        split.setPosition(max(total * 0.3, total - detailSize - split.dividerThickness), ofDividerAt: 0)
+        placingPane = false
+        layoutPane()
     }
 
     /// The pane's width (right) or height (bottom) on screen; nil while it is hidden (tests).
@@ -544,11 +548,16 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
     var currentColumn: Int { columnIndex }
 
     func splitViewDidResizeSubviews(_ notification: Notification) {
-        // The reader moved the divider: that is the size to keep.
-        if !placingPane, !pane.isHidden, split.isDividerBeingDragged {
+        guard !placingPane else { return }
+        if !pane.isHidden, split.isDividerBeingDragged {
+            // The reader moved the divider: that is the size to keep.
             detailSize = split.isVertical ? pane.frame.width : pane.frame.height
+            layoutPane()
+        } else {
+            // The split view resized its halves itself (the window changed size): its own
+            // arithmetic can be a point off, so the pane is put back at its size.
+            placePane()
         }
-        layoutPane()
     }
 
     // MARK: - Detail pane
