@@ -153,6 +153,8 @@ enum KeyHelp {
         Entry(do: [.overview], "Show the headings and move into them", "again closes; remembered"),
         Entry(do: [.nextHeading, .previousHeading], "Next / previous heading", "without the pane; 3]]: three on"),
         Entry(do: [.switchPane], "Into the pane"),
+        Entry(do: [.focusNext], "Between the text and the pane"),
+        Entry(do: [.focusLeft, .focusDown, .focusUp, .focusRight], "To the pane (or the text) that lies left / below / above / right"),
         Entry(do: [.togglePane], "Show / hide the pane"),
         Entry(do: [.panePosition], "Pane on the right / at the bottom"),
     ])
@@ -174,6 +176,8 @@ enum KeyHelp {
         Entry(do: [.copy, .copyRow, .copyColumn], "Copy the cell / row / column", "the row as TSV; the column one cell per line"),
         Entry(do: [.visualCells, .visualRows, .visualColumns], "Visual mode: cells / rows / columns", "select with the movement keys; Esc leaves"),
         Entry(do: [.switchPane], "Into the detail pane"),
+        Entry(do: [.focusNext], "Between the grid and the pane"),
+        Entry(do: [.focusLeft, .focusDown, .focusUp, .focusRight], "To the pane (or the grid) that lies left / below / above / right"),
         Entry(do: [.togglePane], "Show / hide the pane"),
         Entry(do: [.panePosition], "Pane on the right / at the bottom"),
     ])

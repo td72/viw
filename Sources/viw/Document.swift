@@ -154,6 +154,8 @@ protocol DocumentView: AnyObject {
     func copyMarkdown() -> Bool
     /// `C`: the whole column under the cursor, where the view has columns (tables).
     func copyColumn()
+    /// `⌃w` + a direction: the keyboard to the pane or back, where the pane takes it.
+    func focusPane(_ direction: PaneDirection)
     /// The fold keys and `J` / `K`, where the view is a tree that folds (JSON).
     func fold(_ action: FoldAction)
     func moveSibling(_ n: Int)
@@ -208,6 +210,7 @@ extension DocumentView {
     func copyColumn() {}
     func fold(_ action: FoldAction) {}
     func moveSibling(_ n: Int) {}
+    func focusPane(_ direction: PaneDirection) {}
     var keyScope: KeyScope { .all }
     func moveHeading(_ n: Int) {}
     var helpSections: [KeyHelp.Section] { [] }
@@ -423,6 +426,7 @@ final class DocumentController: NSObject, ViewerCommands {
     func copyColumn() { documentView.copyColumn() }
     func fold(_ action: FoldAction) { documentView.fold(action) }
     func moveSibling(_ n: Int) { documentView.moveSibling(n) }
+    func focusPane(_ direction: PaneDirection) { documentView.focusPane(direction) }
     var keyScope: KeyScope { documentView.keyScope }
     func moveHeading(_ n: Int) { documentView.moveHeading(n) }
     func clearSelection() { documentView.clearSelection() }

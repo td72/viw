@@ -224,7 +224,8 @@ it: `j` / `k` move, Enter goes to the heading (and back to the text), `h` / `l` 
 unfold, `/` narrows the headings down, and Esc returns to the text. While you read, the pane marks the section at
 the top of the window. `t` again closes it; whether it is open is remembered (`toc = "open"` in the config sets the
 default). From the text, Enter or `i` steps into the pane, `.` shows or hides it without moving the keyboard and
-`I` puts it at the bottom instead. `]]` / `[[` go to the next / previous heading without the pane (`3]]`: three on).
+`I` puts it at the bottom instead; `⌃W` + `W` / `H` / `J` / `K` / `L` move the keyboard between the text and the pane as
+they do in a table. `]]` / `[[` go to the next / previous heading without the pane (`3]]`: three on).
 Every jump is in the tab's history, so `H` comes back. Word, PowerPoint and notebook files get the same contents,
 and `#heading` links now land on the heading they name, duplicates (`#setup-1`) included.
 
@@ -269,7 +270,9 @@ column (again to flip), `s` in the detail pane sorts by the highlighted field, `
 detail pane on the right with every column in full, long and multi-line cells included; drag its divider to
 resize it, `.` hides / shows it, `I` (or View › Detail Pane, `⌘⇧D`) moves it between the right side and the
 bottom (remembered; `detail_pane = "bottom"` in the config sets the default). Enter or `i` moves the keyboard
-into the pane (`⌃W W` / `⌃W L` work too; its title turns blue): there `j` / `k` / `gg` / `G` move a cursor over the
+into the pane (its title turns blue). `⌃W` moves the keyboard as in vim, without doing anything else: `⌃W W` / `⌃W P`
+go to the other of the two (opening the pane if it is closed), `⌃W H` / `J` / `K` / `L` to the one that lies left /
+below / above / right — with the pane on the right, `⌃W L` enters it and `⌃W H` leaves it. In the pane `j` / `k` / `gg` / `G` move a cursor over the
 record's fields, `y` / `⌘C` copy the highlighted field's value, `h` / `l` go to the previous / next record,
 `d` / `u` / `f` / `b` scroll the pane's text, and Esc returns to the grid. Esc in the grid deselects and closes
 the pane. In the grid, `y` or `⌘C` copies the cell under the cursor, `Y` the whole row as tab-separated text and `C` the whole column (one cell per

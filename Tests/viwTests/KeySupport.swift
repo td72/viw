@@ -35,6 +35,7 @@ final class RecordingCommands: ViewerCommands {
     func clearSelection() { log.append("clear") }
     func toggleDetail() { log.append("toggle-pane") }
     func switchPane() { log.append("switch-pane") }
+    func focusPane(_ direction: PaneDirection) { log.append("focus \(direction)") }
     func togglePanePosition() { log.append("pane-position") }
     func togglePageMode() { log.append("page-mode") }
     func toggleThumbnails() { log.append("overview") }

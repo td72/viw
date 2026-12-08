@@ -40,8 +40,12 @@ protocol ViewerCommands: AnyObject {
     func clearSelection()
     /// `.`: show / hide the detail pane (tables: the selected row in full).
     func toggleDetail()
-    /// Enter / `i` (or `⌃w w` / `⌃w h/j/k/l`): move the keyboard focus between the main view and its pane.
+    /// Enter / `i`: into the pane (tables, a Markdown contents pane) — or whatever Enter does
+    /// in the view: open the zip entry, fold the JSON value, go to the heading.
     func switchPane()
+    /// `⌃w` + `w` / `p` / `h` / `j` / `k` / `l`: move the keyboard between the main view and
+    /// its pane, as vim moves between windows. Only the focus moves; nothing is activated.
+    func focusPane(_ direction: PaneDirection)
     /// `I`: move the detail pane between the right side and the bottom.
     func togglePanePosition()
     /// `p`: PDF page view ⇄ continuous scrolling.
@@ -92,6 +96,7 @@ extension ViewerCommands {
     // Trees only.
     func fold(_ action: FoldAction) {}
     func moveSibling(_ n: Int) {}
+    func focusPane(_ direction: PaneDirection) {} // views whose pane takes the keyboard
     var keyScope: KeyScope { .all }
     func moveHeading(_ n: Int) {}
 }
@@ -106,6 +111,10 @@ enum FoldAction {
 
 /// What a picker lists.
 enum PickerKind { case files, tabs, recent }
+
+/// Where `⌃w` sends the keyboard: the other pane (there are two: `next` and `previous` are
+/// the same move), or the one in a direction, if there is one that way.
+enum PaneDirection { case next, previous, left, right, up, down }
 
 /// What a visual selection in a table is made of.
 enum VisualMode { case cells, rows, columns }
