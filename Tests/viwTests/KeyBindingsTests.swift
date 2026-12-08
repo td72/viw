@@ -199,12 +199,12 @@ import Testing
     }
 
     @Test func freeingAPrefix() {
-        // `g` cannot be bound while `gg`, `gt`, `gT` start with it …
+        // `g` cannot be bound while `gg`, `gt`, `gT`, `gO` start with it …
         let clash = KeyBindings(overrides: [.all: [("g", "go-top")]])
         #expect(clash.problems == ["[keys] \"g\": clashes with \"gg\" (one starts the other); set that to \"none\" first"])
         #expect(type("g g", clash) == ["top"])
         // … and can once they are gone, whatever the order in the file.
-        let freed = KeyBindings(overrides: [.all: [("g", "go-top"), ("gg", "none"), ("gt", "none"), ("gT", "none")]])
+        let freed = KeyBindings(overrides: [.all: [("g", "go-top"), ("gg", "none"), ("gt", "none"), ("gT", "none"), ("gO", "none")]])
         #expect(freed.problems.isEmpty)
         #expect(type("g g", freed) == ["top", "top"])
         // A view's own sequence takes the shared single key out of the way there, as `]]` does.
@@ -278,6 +278,7 @@ import Testing
         #expect(action("j") == nil && action("q") == nil)                    // letters type; the documents' keys are not its keys
         // `:` opens it in every view and in an empty window; nothing of it is on ⌘ unless the config says so.
         #expect(type(":", b) == ["pick files"])
+        #expect(type("g O", b) == ["pick places"] && PickerKind.parse("#inst") == (.places, "inst"))
         if case .action(let a)? = b.matches(KeyStroke.parse(":")!, scope: .empty).first { #expect(a == .pickFile) } else { Issue.record(": is not bound in an empty window") }
         for action in [KeyAction.pickFile, .pickTab, .pickRecent] { #expect(b.menuKey(for: action) == nil) }
         #expect(KeyBindings(overrides: [.menu: [("⌘p", "pick-tab")]]).menuKey(for: .pickTab)?.notation == "cmd-p")

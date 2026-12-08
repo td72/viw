@@ -118,3 +118,82 @@ import Testing
         #expect(marked == "日本")
     }
 }
+
+/// What `#` lists in each kind of view (the places a picker can go to in the document).
+@Suite @MainActor struct PickerPlacesTests {
+    private func example(_ name: String) -> Source {
+        .file(URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("examples/\(name)"))
+    }
+
+    private func all(_ source: PickerSource) async -> [PickerItem] {
+        var out: [PickerItem] = []
+        for await batch in source.items() { out += batch }
+        return out
+    }
+
+    private func load<V: DocumentView>(_ view: V, _ name: String) -> V {
+        view.view.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        view.load(source: example(name), kind: FileKind.of(example(name)), theme: Theme(), preserveScroll: false)
+        return view
+    }
+
+    @Test func headingsWithTheOnesAboveThem() async throws {
+        let v = load(TextDocumentView(), "sample.md")
+        let source = try #require(v.places())
+        let items = await all(source)
+        // The one title everything is under is not repeated in front of each.
+        #expect(items.map(\.text).prefix(4) == ["viw — markdown viewer (vi/vim)", "Headings & inline", "Headings & inline › Level 3",
+                                                "Headings & inline › Level 3 › Level 4"])
+        let two = TextDocumentView()
+        two.load(source: .text("# A\n\n## Same\n\n# B\n\n## Same\n", title: "t"), kind: .markdown, theme: Theme(), preserveScroll: false)
+        #expect(await all(try #require(two.places())).map(\.text) == ["A", "A › Same", "B", "B › Same"])
+        #expect(source.initial == nil && source.verb == "go")       // at the top, above the first heading
+        // The text follows the selection, comes back when the picker is left, and goes there when one is chosen.
+        var jumps = 0
+        v.onJump = { jumps += 1 }
+        let code = try #require(items.first { $0.text == "Code" })
+        code.preview?()
+        let previewed = v.scrollPosition.y
+        #expect(previewed > 0 && jumps == 0)
+        source.cancel?()
+        #expect(v.scrollPosition.y == 0)
+        code.accept(.here)
+        #expect(v.scrollPosition.y == previewed && jumps == 1)     // remembered for `H`
+        // Text without headings has no places.
+        #expect(load(TextDocumentView(), "config.toml").places() == nil)
+    }
+
+    @Test func sheetsTablesAndPages() async throws {
+        let book = load(TableDocumentView(), "sample.xlsx")
+        let sheets = await all(try #require(book.places()))
+        #expect(sheets.count > 1 && book.places()?.initial == 0)
+        sheets[1].accept(.here)
+        #expect(book.status?.hasPrefix(sheets[1].text) == true && book.places()?.initial == 1)
+
+        let database = load(TableDocumentView(), "sample.sqlite")
+        #expect(await all(try #require(database.places())).isEmpty == false)
+        #expect(load(TableDocumentView(), "sample.csv").places() == nil)       // one table: nowhere to go
+
+        let diagram = load(ImageDocumentView(), "sample.drawio")
+        let pages = await all(try #require(diagram.places()))
+        #expect(pages.count > 1)
+        pages[1].accept(.here)
+        #expect(diagram.status?.hasPrefix(pages[1].text) == true)
+    }
+
+    @Test func archiveEntries() async throws {
+        let v = load(ArchiveDocumentView(), "sample.zip")
+        var opened: [URL] = []
+        v.onOpenTab = { opened.append($0) }
+        let source = try #require(v.places())
+        let items = await all(source)
+        #expect(source.offersNewTab && !items.isEmpty)
+        #expect(!items.contains { $0.text.hasSuffix("/") })                     // files, by their whole path
+        let nested = try #require(items.first { $0.text.contains("/") })
+        nested.accept(.here)
+        #expect(opened.isEmpty)                                                 // Enter only goes to it in the tree
+        nested.accept(.newTab)
+        #expect(opened.map(\.lastPathComponent) == [(nested.text as NSString).lastPathComponent])
+    }
+}

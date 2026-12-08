@@ -197,6 +197,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
     @objc func pickFile(_ sender: Any?) { showPicker(.files) }
     @objc func pickTab(_ sender: Any?) { showPicker(.tabs) }
     @objc func pickRecent(_ sender: Any?) { showPicker(.recent) }
+    @objc func pickPlace(_ sender: Any?) { showPicker(.places) }
 
     func showPicker(_ kind: PickerKind) {
         guard let content = window?.contentView else { return }
@@ -215,6 +216,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
             case .files: return PickerSources.files(root: root, open: open)
             case .tabs: return PickerSources.tabs(tabs) { self?.selectTab(index: $0) }
             case .recent: return PickerSources.recent(RecentFiles.shared.urls, open: open)
+            case .places: return self?.current?.documentView.places() ?? PickerSources.nothing("No places to go to in this view")
             }
         }
         overlay.frame = content.bounds
@@ -402,6 +404,7 @@ final class EmptyView: NSView {
             case .pickFile: onPick?(.files)
             case .pickTab: onPick?(.tabs)
             case .pickRecent: onPick?(.recent)
+            case .pickPlace: onPick?(.places)
             case .help: onHelp?()
             case .closeTab: onClose?()
             default: return false

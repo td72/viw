@@ -61,6 +61,33 @@ final class PDFDocumentView: NSObject, DocumentView, NSSearchFieldDelegate {
         statusChanged()
     }
 
+    /// For the picker: the document's outline (its bookmarks, each with the ones above it)
+    /// and then every page by number.
+    func places() -> PickerSource? {
+        guard let doc = pdfView.document, doc.pageCount > 0 else { return nil }
+        let go: (Int) -> Void = { [weak self] page in
+            guard let self else { return }
+            if self.overviewShown { self.setOverview(false, page: page) } else { self.go(toPage: page) }
+        }
+        var items: [PickerItem] = []
+        func walk(_ node: PDFOutline, _ crumbs: [String]) {
+            for i in 0..<node.numberOfChildren {
+                guard let child = node.child(at: i) else { continue }
+                let label = (child.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let path = label.isEmpty ? crumbs : crumbs + [label]
+                if !label.isEmpty, let page = child.destination?.page {
+                    let index = doc.index(for: page)
+                    items.append(PickerItem(text: path.joined(separator: " › "), detail: "p. \(index + 1)") { _ in go(index) })
+                }
+                if items.count < 5_000, crumbs.count < 32 { walk(child, path) }
+            }
+        }
+        if let outline = doc.outlineRoot { walk(outline, []) }
+        let bookmarks = items.count
+        for i in 0..<doc.pageCount { items.append(PickerItem(text: "Page \(i + 1)") { _ in go(i) }) }
+        return PickerSources.list(prompt: "Go to a page", initial: bookmarks + pageIndex, items)
+    }
+
     /// `p`: one page at a time ⇄ continuous scrolling.
     func togglePageMode() -> Bool {
         setContinuous(!continuous)

@@ -130,10 +130,24 @@ final class ImageDocumentView: NSObject, DocumentView {
     func selectSheet(offset: Int) {
         guard pages.count > 1 else { return }
         let n = pages.count
-        pageIndex = ((pageIndex + offset) % n + n) % n
+        selectPage(((pageIndex + offset) % n + n) % n)
+    }
+
+    private func selectPage(_ i: Int) {
+        guard pages.indices.contains(i), i != pageIndex else { return }
+        pageIndex = i
         original = Drawio.render(pages[pageIndex])
         applyRotation()
         scrollToTop()
+    }
+
+    /// The pages of a draw.io file, for the picker.
+    func places() -> PickerSource? {
+        guard !pages.isEmpty else { return nil }
+        let items = pages.enumerated().map { i, page in
+            PickerItem(text: page.name, detail: "\(i + 1) / \(pages.count)") { [weak self] _ in self?.selectPage(i) }
+        }
+        return PickerSources.list(prompt: "Go to a page", initial: pageIndex, items)
     }
 
     // MARK: - Animation

@@ -346,6 +346,15 @@ final class TableDocumentView: NSObject, DocumentView, NSTableViewDataSource, NS
         selectSheet(index: ((sheetIndex + offset) % n + n) % n)
     }
 
+    /// The sheets of a workbook / the tables of a database, for the picker.
+    func places() -> PickerSource? {
+        guard let book else { return nil }
+        let items = book.sheetNames.enumerated().map { i, name in
+            PickerItem(text: name, detail: book.sheetNote(i) ?? "") { [weak self] _ in self?.selectSheet(index: i) }
+        }
+        return PickerSources.list(prompt: "Go to a sheet", initial: sheetIndex, items)
+    }
+
     /// Show sheet `i`: a different grid, so filter, sort and cursors start over.
     func selectSheet(index i: Int) {
         guard let book, book.sheetNames.indices.contains(i), i != sheetIndex else { return }

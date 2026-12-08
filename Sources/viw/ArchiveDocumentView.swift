@@ -422,6 +422,25 @@ final class ArchiveDocumentView: NSObject, DocumentView, NSOutlineViewDataSource
         outline.scrollRowToVisible(row)
     }
 
+    /// The files in the archive by their path, for the picker: Enter goes to the entry in
+    /// the tree, "in a new tab" opens it.
+    func places() -> PickerSource? {
+        guard let browser else { return nil }
+        var items: [PickerItem] = []
+        var stack = Array(browser.root.children.reversed())
+        while let node = stack.popLast() {
+            if node.isDirectory { stack.append(contentsOf: node.children.reversed()); continue }
+            let name = URL(fileURLWithPath: node.name)
+            items.append(PickerItem(text: node.path, icon: { FileIcons.icon(for: name) }) { [weak self] mode in
+                guard let self else { return }
+                self.select(node)
+                self.focus()
+                if mode == .newTab { self.activate() }
+            })
+        }
+        return PickerSources.list(prompt: "Go to an entry", offersNewTab: true, emptyMessage: "The archive is empty", items)
+    }
+
     private func move(by n: Int) {
         let count = outline.numberOfRows
         guard count > 0 else { return }

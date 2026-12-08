@@ -146,6 +146,24 @@ enum PickerSources {
         }
     }
 
+    /// A short list that is there at once.
+    static func list(prompt: String, verb: String = "go", offersNewTab: Bool = false, emptyMessage: String = "Nothing to choose from",
+                     initial: Int? = nil, cancel: (() -> Void)? = nil, _ items: [PickerItem]) -> PickerSource {
+        var source = PickerSource(prompt: prompt, offersNewTab: offersNewTab, emptyMessage: emptyMessage) {
+            AsyncStream { continuation in
+                continuation.yield(items)
+                continuation.finish()
+            }
+        }
+        source.verb = verb
+        source.initial = initial
+        source.cancel = cancel
+        return source
+    }
+
+    /// For a view that has nowhere to go.
+    static func nothing(_ message: String) -> PickerSource { list(prompt: message, emptyMessage: message, []) }
+
     /// The open tabs of a window, in their order.
     static func tabs(_ tabs: [(title: String, directory: String)], select: @escaping (Int) -> Void) -> PickerSource {
         PickerSource(prompt: "Go to a tab", emptyMessage: "No tabs") {

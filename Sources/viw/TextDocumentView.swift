@@ -658,6 +658,36 @@ final class TextDocumentView: NSObject, DocumentView, NSTextViewDelegate {
         scroll(toY: y)
     }
 
+    /// The headings for the picker, each with the ones above it (`Install › Homebrew`), so
+    /// that two of the same name can be told apart and a section found by its chapter. The
+    /// text follows the selection; leaving the picker without choosing brings it back.
+    func places() -> PickerSource? {
+        guard !headings.isEmpty else { return nil }
+        let origin = clip.bounds.origin
+        let back = { [weak self] in
+            guard let self, self.clip.bounds.origin != origin else { return }
+            self.clip.scroll(to: origin)
+            self.scrollView.reflectScrolledClipView(self.clip)
+        }
+        // A title everything else is under says nothing about any of it: it is left out.
+        let roots = headings.filter { $0.parent == nil }
+        let title = roots.count == 1 ? roots[0] : nil
+        let items = headings.map { heading -> PickerItem in
+            var crumbs = [heading.title]
+            var parent = heading.parent
+            while let p = parent, p !== title { crumbs.insert(p.title, at: 0); parent = p.parent }
+            return PickerItem(text: crumbs.joined(separator: " › "), preview: { [weak self] in
+                guard let self, let location = self.start(of: heading), let y = self.top(ofCharacterAt: location) else { return }
+                self.scroll(toY: y)
+            }) { [weak self] _ in
+                self?.jump(to: heading) // from where the reader was: `H` comes back there
+                self?.focus()
+            }
+        }
+        let current = currentHeading.flatMap { h in headings.firstIndex { $0 === h } }
+        return PickerSources.list(prompt: "Go to a heading", initial: current, cancel: back, items)
+    }
+
     /// Enter / double click in the pane: go there and read on.
     private func pick(_ heading: TOCHeading) {
         jump(to: heading)
