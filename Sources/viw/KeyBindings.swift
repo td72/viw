@@ -435,15 +435,20 @@ enum KeyAction: String, CaseIterable {
     case accept
     case acceptNewTab = "accept-new-tab"
     case clearInput = "clear-input"
+    case togglePreview = "toggle-preview"
+    case previewDown = "preview-down"
+    case previewUp = "preview-up"
     // The `?` overlay's and the picker's own.
     case close
 
     static let menuOnly: Set<KeyAction> = [.newWindow, .newTab, .revealInFinder, .closeWindow, .selectAll, .findBar, .useSelectionForFind, .fullScreen, .minimize, .hide, .quit]
     static let ofHelp: Set<KeyAction> = [.scrollDown, .scrollUp, .halfPageDown, .halfPageUp, .pageDown, .pageUp, .goTop, .goBottom, .filter, .close, .back]
     static let ofEmptyWindow: Set<KeyAction> = [.open, .pickFile, .pickTab, .pickRecent, .pickPlace, .pickCommand, .help, .closeTab]
-    static let ofPicker: Set<KeyAction> = [.nextItem, .previousItem, .pageDown, .pageUp, .accept, .acceptNewTab, .clearInput, .close]
+    static let ofPicker: Set<KeyAction> = [.nextItem, .previousItem, .pageDown, .pageUp, .accept, .acceptNewTab, .clearInput,
+                                           .togglePreview, .previewDown, .previewUp, .close]
     /// Only an overlay does these: not a document, not the menu.
-    private static let overlayOnly: Set<KeyAction> = [.nextItem, .previousItem, .accept, .acceptNewTab, .clearInput, .close]
+    private static let overlayOnly: Set<KeyAction> = [.nextItem, .previousItem, .accept, .acceptNewTab, .clearInput,
+                                                      .togglePreview, .previewDown, .previewUp, .close]
 
     /// Whether a section of the config may bind a key to it.
     func isValid(in scope: KeyScope) -> Bool {
@@ -549,7 +554,7 @@ enum KeyAction: String, CaseIterable {
         case .pickPlace: c.pick(.places)
         case .pickCommand: c.pick(.commands)
         case .newWindow, .newTab, .revealInFinder, .closeWindow, .selectAll, .findBar, .useSelectionForFind, .fullScreen, .minimize, .hide, .quit, .close,
-             .nextItem, .previousItem, .accept, .acceptNewTab, .clearInput:
+             .nextItem, .previousItem, .accept, .acceptNewTab, .clearInput, .togglePreview, .previewDown, .previewUp:
             return false // not a document's: the menu item or the overlay does it
         }
         return true
@@ -818,6 +823,7 @@ final class KeyBindings {
             ("<enter>", .accept), ("⌃t", .acceptNewTab),
             ("<esc>", .close), ("⌃[", .close), ("⌃c", .close),
             ("⌃u", .clearInput),
+            ("⌃.", .togglePreview), ("⌃f", .previewDown), ("⌃b", .previewUp),
         ],
         .menu: [
             ("⌘h", .hide), ("⌘q", .quit),

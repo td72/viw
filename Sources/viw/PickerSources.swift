@@ -75,8 +75,10 @@ enum PickerSources {
                         }
                         count += 1
                         let url = root.appendingPathComponent(relative)
-                        batch.append(PickerItem(text: relative, icon: { FileIcons.icon(for: url) },
-                                                priority: FileKind.of(url).isViewable ? 0 : 1) { mode in open(url, mode) })
+                        var item = PickerItem(text: relative, icon: { FileIcons.icon(for: url) },
+                                              priority: FileKind.of(url).isViewable ? 0 : 1) { mode in open(url, mode) }
+                        item.file = url
+                        batch.append(item)
                         if batch.count >= batchSize {
                             continuation.yield(batch)
                             batch = []
@@ -92,6 +94,7 @@ enum PickerSources {
                 continuation.onTermination = { _ in work.cancel() }
             }
         }
+        source.previews = true
         source.note = { state.truncated ? "the first \(NumberFormatter.localizedString(from: fileLimit as NSNumber, number: .decimal)) files" : nil }
         return source
     }
@@ -215,16 +218,20 @@ enum PickerSources {
 
     /// The files opened lately that still exist, newest first, by their path (`~` for home).
     static func recent(_ urls: [URL], open: @escaping (URL, PickerAcceptMode) -> Void) -> PickerSource {
-        PickerSource(prompt: "Open a recent file", offersNewTab: true, emptyMessage: "No recent files") {
+        var source = PickerSource(prompt: "Open a recent file", offersNewTab: true, emptyMessage: "No recent files") {
             AsyncStream { continuation in
                 let home = NSHomeDirectory()
                 continuation.yield(urls.map { url in
                     let path = url.path.hasPrefix(home + "/") ? "~" + url.path.dropFirst(home.count) : url.path
-                    return PickerItem(text: path, icon: { FileIcons.icon(for: url) }) { mode in open(url, mode) }
+                    var item = PickerItem(text: path, icon: { FileIcons.icon(for: url) }) { mode in open(url, mode) }
+                    item.file = url
+                    return item
                 })
                 continuation.finish()
             }
         }
+        source.previews = true
+        return source
     }
 }
 

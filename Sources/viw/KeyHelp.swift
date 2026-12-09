@@ -139,6 +139,8 @@ enum KeyHelp {
         Entry(do: [.accept], "Open it", "a file: in this tab"),
         Entry(do: [.acceptNewTab], "Open it in a new tab"),
         Entry(do: [.clearInput], "Clear the input"),
+        Entry(do: [.togglePreview], "Show / hide the preview", "the selected file beside the list; remembered"),
+        Entry(do: [.previewDown, .previewUp], "Scroll the preview"),
         Entry(do: [.close], "Close"),
     ])
 

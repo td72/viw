@@ -21,6 +21,8 @@ struct PickerItem {
     /// Show what choosing it would lead to, while the selection is on it (a heading: the
     /// text scrolls there). The source's `cancel` takes it back.
     var preview: (() -> Void)?
+    /// The file it stands for: shown beside the list while the selection is on it.
+    var file: URL?
     let accept: (PickerAcceptMode) -> Void
 
     init(text: String, detail: String = "", icon: (() -> NSImage?)? = nil, priority: Int = 0, preview: (() -> Void)? = nil,
@@ -45,6 +47,8 @@ struct PickerSource {
     var emptyMessage = "Nothing to choose from"
     /// Something to add to the footer about the list as it stands ("the first 50,000 files").
     var note: (() -> String?)?
+    /// Its items are files to show beside the list (`PickerItem.file`).
+    var previews = false
     /// What Enter does, in the hint: "open", "go".
     var verb = "open"
     /// The item the selection starts on while nothing is typed (the sheet on show, the
@@ -75,6 +79,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
     private let scroll = NSScrollView()
     private let table = NSTableView()
     private let footer = NSTextField(labelWithString: "")
+    private let previewPane = PickerPreview()
     private var monitor: Any?
     private var loading: Task<Void, Never>?
 
@@ -153,7 +158,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         footer.font = .systemFont(ofSize: 11)
         footer.textColor = .tertiaryLabelColor
         footer.lineBreakMode = .byTruncatingTail
-        for v in [field, rule, scroll, footer] as [NSView] { card.addSubview(v) }
+        for v in [field, rule, scroll, footer, previewPane] as [NSView] { card.addSubview(v) }
         updateFooter()
     }
 
@@ -211,6 +216,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         loading?.cancel()
         loading = nil
         if !accepted { source.cancel?() }
+        previewPane.show(nil)
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         generation += 1
@@ -222,9 +228,14 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
 
     override func layout() {
         super.layout()
-        let width = min(720, max(280, bounds.width - 48))
+        // With a preview the card is wide and as tall as it gets: the file beside the list
+        // should not jump about as the list grows and shrinks.
+        let previewing = previewShown
+        let width = previewing ? min(1400, bounds.width - 48) : min(720, max(280, bounds.width - 48))
+        let listWidth = previewing ? min(520, (width * 0.4).rounded()) : width
         let room = max(Self.rowHeight * 3, bounds.height * 0.7 - Self.inputHeight - Self.footerHeight)
-        let rows = max(1, min(CGFloat(shown.count), (room / Self.rowHeight).rounded(.down)))
+        let most = (room / Self.rowHeight).rounded(.down)
+        let rows = previewing ? most : max(1, min(CGFloat(shown.count), most))
         let list = rows * Self.rowHeight
         let height = Self.inputHeight + list + Self.footerHeight
         // Its top stays put while the list grows and shrinks under the input.
@@ -232,7 +243,10 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         card.frame = NSRect(x: ((bounds.width - width) / 2).rounded(), y: top - height, width: width, height: height)
         field.frame = NSRect(x: 16, y: height - Self.inputHeight + 10, width: width - 32, height: 24)
         rule.frame = NSRect(x: 0, y: height - Self.inputHeight, width: width, height: 1)
-        scroll.frame = NSRect(x: 0, y: Self.footerHeight, width: width, height: list)
+        scroll.frame = NSRect(x: 0, y: Self.footerHeight, width: listWidth, height: list)
+        previewPane.isHidden = !previewing
+        previewPane.frame = NSRect(x: listWidth, y: Self.footerHeight, width: width - listWidth, height: list)
+        if previewing { showFile() } else { previewPane.show(nil) }
         footer.frame = NSRect(x: 16, y: 5, width: width - 32, height: 14)
     }
 
@@ -298,6 +312,7 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
                     self.table.scrollRowToVisible(start ?? 0)
                     if !query.isEmpty { self.preview() }
                 }
+                self.showFile()
                 self.updateFooter()
                 self.needsLayout = true
             }
@@ -427,6 +442,9 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         case .clearInput:
             field.stringValue = ""
             inputChanged()
+        case .togglePreview: togglePreview()
+        case .previewDown: previewPane.scroll(1)
+        case .previewUp: previewPane.scroll(-1)
         case .close: onClose?()
         default: return false
         }
@@ -443,6 +461,38 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         table.selectRowIndexes([row], byExtendingSelection: false)
         table.scrollRowToVisible(row)
         preview()
+        showFile()
+    }
+
+    // MARK: - Preview
+
+    private static let previewKey = "viw.pickerPreview"
+    /// Narrower than this, the window has no room for a file beside the list.
+    private static let previewMinWidth: CGFloat = 900
+    /// `⌃.`: wanted or not (remembered). Shown when the list is of files and there is room.
+    private var previewEnabled = UserDefaults.standard.object(forKey: PickerOverlay.previewKey) as? Bool ?? true
+    private var previewShown: Bool { previewEnabled && source.previews && bounds.width >= Self.previewMinWidth }
+    private var previewWork: DispatchWorkItem?
+
+    /// Show the selected item's file beside the list, once the selection has rested on it
+    /// for a moment (typing moves it with every letter).
+    private func showFile() {
+        previewWork?.cancel()
+        guard previewShown else { return }
+        let file = shown.indices.contains(table.selectedRow) ? items[shown[table.selectedRow].index].item.file : nil
+        guard file != previewPane.file else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.previewShown else { return }
+            self.previewPane.show(file)
+        }
+        previewWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
+    private func togglePreview() {
+        previewEnabled.toggle()
+        UserDefaults.standard.set(previewEnabled, forKey: Self.previewKey)
+        needsLayout = true
     }
 
     /// Let the selected item show where it leads.
@@ -482,6 +532,82 @@ final class PickerOverlay: NSView, NSTextFieldDelegate, NSTableViewDataSource, N
         }
         override func mouseDown(with event: NSEvent) {} // clicks on the card keep it open
     }
+}
+
+/// The file of the selected item, drawn by the view a tab would show it in: Markdown
+/// rendered, code highlighted, a table as a grid, an image, a PDF. Only to look at: clicks
+/// go through it and the keyboard stays in the input.
+final class PickerPreview: NSView {
+    private(set) var file: URL?
+    private var document: DocumentView?
+    private let message = NSTextField(labelWithString: "")
+    private let rule = NSBox()
+
+    /// Text and tables are read whole: larger files than this are not shown.
+    static let sizeLimit = 2_000_000
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        message.font = .systemFont(ofSize: 12)
+        message.textColor = .tertiaryLabelColor
+        message.alignment = .center
+        rule.boxType = .separator
+        addSubview(message)
+        addSubview(rule)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        rule.frame = NSRect(x: 0, y: 0, width: 1, height: bounds.height)
+        message.frame = NSRect(x: 12, y: (bounds.height / 2 - 8).rounded(), width: max(0, bounds.width - 24), height: 16)
+        document?.view.frame = NSRect(x: 1, y: 0, width: max(0, bounds.width - 1), height: bounds.height)
+    }
+
+    /// Why `url` is not shown, if it is not: gone, or too large to read for a glance.
+    static func refusal(for url: URL) -> String? {
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]), values.isRegularFile == true else { return "No such file" }
+        switch FileKind.of(url) {
+        case .pdf, .image, .video, .audio, .archive, .database: return nil // read as far as they are looked at
+        default: return (values.fileSize ?? 0) > sizeLimit ? "Too large to preview" : nil
+        }
+    }
+
+    /// Show `url` (nil: nothing). The view before it is dropped.
+    func show(_ url: URL?) {
+        guard url != file || (url == nil && document != nil) else { return }
+        file = url
+        document?.view.removeFromSuperview()
+        document = nil
+        message.stringValue = ""
+        guard let url else { return }
+        if let refusal = Self.refusal(for: url) {
+            message.stringValue = refusal
+            return
+        }
+        let source = Source.file(url)
+        let kind = FileKind.of(url)
+        let view = DocumentController.makeView(for: source, kind: kind)
+        var theme = Theme.load()
+        theme.baseSize = 12 // a glance, not a read
+        theme.tocOpen = false
+        view.view.frame = NSRect(x: 1, y: 0, width: max(0, bounds.width - 1), height: bounds.height)
+        addSubview(view.view, positioned: .below, relativeTo: rule)
+        view.load(source: source, kind: kind, theme: theme, preserveScroll: false)
+        document = view
+    }
+
+    /// Half pages down (positive) or up.
+    func scroll(_ halfPages: Int) { document?.scrollHalfPages(halfPages) }
+
+    /// What is on show (tests).
+    var shownKind: FileKind? { document == nil ? nil : file.map(FileKind.of) }
+    var messageText: String { message.stringValue }
 }
 
 /// A row whose selection is a tint: the matched letters keep their colour on it.
