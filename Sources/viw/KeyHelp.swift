@@ -130,6 +130,7 @@ enum KeyHelp {
         Entry(plain: "@", "… the open tabs instead", "as the first character of the input"),
         Entry(plain: "!", "… the files opened lately instead"),
         Entry(do: [.pickPlace], "Go to a place in the document", "a heading, sheet, table, page or entry; `#` in the picker"),
+        Entry(plain: ">", "… what viw can do instead", "find an action by name and run it"),
     ])
 
     static let pickerKeys = Section(title: "In a picker", scope: .picker, entries: [

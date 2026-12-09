@@ -103,11 +103,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The menu bar. A shortcut is whatever the key tables bind to the item's action
     /// (`[keys.menu]`, or a ⌘ key in `[keys]`), so it is built again when the config changes.
+    /// Every menu item that does a `KeyAction`, in menu order (the command palette lists
+    /// what has no document key from here, and runs it through the item).
+    private var actionItems: [(action: KeyAction, item: NSMenuItem)] {
+        var out: [(KeyAction, NSMenuItem)] = []
+        func walk(_ menu: NSMenu) {
+            for item in menu.items {
+                if let action = item.representedObject as? KeyAction { out.append((action, item)) }
+                if let sub = item.submenu { walk(sub) }
+            }
+        }
+        if let main = NSApp.mainMenu { walk(main) }
+        return out
+    }
+
+    var menuActions: [(action: KeyAction, title: String)] { actionItems.map { ($0.action, $0.item.title) } }
+
+    func menuItem(for action: KeyAction) -> NSMenuItem? { actionItems.first { $0.action == action }?.item }
+
     private func buildMenu() {
         let bindings = KeyBindings.shared
         @discardableResult
         func add(_ menu: NSMenu, _ title: String, _ selector: Selector?, _ action: KeyAction? = nil) -> NSMenuItem {
             let item = menu.addItem(withTitle: title, action: selector, keyEquivalent: "")
+            item.representedObject = action
             if let stroke = action.flatMap(bindings.menuKey(for:)) {
                 (item.keyEquivalent, item.keyEquivalentModifierMask) = stroke.menuKeyEquivalent
             }
@@ -172,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(windowMenu, "Show Previous Tab", #selector(ViewerWindowController.selectPreviousTab(_:)), .previousTab)
         add(windowMenu, "Go to Tab…", #selector(ViewerWindowController.pickTab(_:)), .pickTab)
         add(windowMenu, "Go to Place in Document…", #selector(ViewerWindowController.pickPlace(_:)), .pickPlace)
+        add(windowMenu, "Command Palette…", #selector(ViewerWindowController.pickCommand(_:)), .pickCommand)
         main.addItem(submenu(windowMenu, title: "Window"))
         NSApp.windowsMenu = windowMenu
 

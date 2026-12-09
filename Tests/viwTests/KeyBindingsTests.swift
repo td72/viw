@@ -279,6 +279,7 @@ import Testing
         // `:` opens it in every view and in an empty window; nothing of it is on ⌘ unless the config says so.
         #expect(type(":", b) == ["pick files"])
         #expect(type("g O", b) == ["pick places"] && PickerKind.parse("#inst") == (.places, "inst"))
+        #expect(PickerKind.parse(">sort") == (.commands, "sort") && b.keys(for: .pickCommand, scope: .all).isEmpty)
         if case .action(let a)? = b.matches(KeyStroke.parse(":")!, scope: .empty).first { #expect(a == .pickFile) } else { Issue.record(": is not bound in an empty window") }
         for action in [KeyAction.pickFile, .pickTab, .pickRecent] { #expect(b.menuKey(for: action) == nil) }
         #expect(KeyBindings(overrides: [.menu: [("⌘p", "pick-tab")]]).menuKey(for: .pickTab)?.notation == "cmd-p")

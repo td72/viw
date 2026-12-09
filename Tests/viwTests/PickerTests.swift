@@ -119,6 +119,36 @@ import Testing
     }
 }
 
+/// `>`: the actions by name, for the view on show.
+@Suite @MainActor struct PickerCommandTests {
+    private func all(_ source: PickerSource) async -> [PickerItem] {
+        var out: [PickerItem] = []
+        for await batch in source.items() { out += batch }
+        return out
+    }
+
+    @Test func commandsOfATable() async throws {
+        var ran: [KeyAction] = []
+        let b = KeyBindings(overrides: [:])
+        let source = PickerSources.commands(sections: [KeyHelp.table, KeyHelp.tableVisual] + KeyHelp.common, scope: .table,
+                                            menu: [(.copy, "Copy"), (.newWindow, "New Window"), (.pickCommand, "Command Palette…")], bindings: b) { ran.append($0) }
+        let items = await all(source)
+        let texts = items.map(\.text)
+        #expect(Set(texts).count == texts.count)                                // each action once
+        #expect(texts.contains("scroll-down — Line down / up") && texts.contains("scroll-up — Line down / up"))
+        #expect(items.first { $0.text.hasPrefix("sort ") }?.detail == "s")       // its key in this view
+        #expect(!texts.contains { $0.hasPrefix("copy-markdown ") })              // visual mode's own: not while the grid has no selection
+        #expect(items.first { $0.text == "new-window — New Window" }?.detail == "⌘n") // only the menu has it
+        #expect(items.first { $0.text == "pick-command — Command Palette" }?.detail == "")
+        #expect(source.verb == "run")
+        try #require(items.first { $0.text.hasPrefix("sort ") }).accept(.here)
+        #expect(ran == [.sort])
+        // What was run lately comes first when nothing is typed.
+        let again = await all(PickerSources.commands(sections: [KeyHelp.table], scope: .table, menu: [], bindings: b) { _ in })
+        #expect(again.min { $0.priority < $1.priority }?.text.hasPrefix("sort ") == true)
+    }
+}
+
 /// What `#` lists in each kind of view (the places a picker can go to in the document).
 @Suite @MainActor struct PickerPlacesTests {
     private func example(_ name: String) -> Source {

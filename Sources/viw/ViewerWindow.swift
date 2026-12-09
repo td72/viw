@@ -198,6 +198,15 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
     @objc func pickTab(_ sender: Any?) { showPicker(.tabs) }
     @objc func pickRecent(_ sender: Any?) { showPicker(.recent) }
     @objc func pickPlace(_ sender: Any?) { showPicker(.places) }
+    @objc func pickCommand(_ sender: Any?) { showPicker(.commands) }
+
+    /// Do `action` as if its key had been pressed (no count): on the document when it is the
+    /// document's, else by its menu item (a new window, full screen, an empty window's own).
+    private func run(_ action: KeyAction) {
+        if let doc = current, action.run(doc, KeyCount()) { return }
+        guard let item = AppDelegate.shared?.menuItem(for: action), let selector = item.action else { return }
+        NSApp.sendAction(selector, to: item.target, from: item)
+    }
 
     func showPicker(_ kind: PickerKind) {
         guard let content = window?.contentView else { return }
@@ -217,6 +226,10 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, Docume
             case .tabs: return PickerSources.tabs(tabs) { self?.selectTab(index: $0) }
             case .recent: return PickerSources.recent(RecentFiles.shared.urls, open: open)
             case .places: return self?.current?.documentView.places() ?? PickerSources.nothing("No places to go to in this view")
+            case .commands:
+                let doc = self?.current
+                return PickerSources.commands(sections: (doc?.helpSections ?? [KeyHelp.emptyWindow]) + (doc == nil ? [] : KeyHelp.common + [KeyHelp.pickers]),
+                                              scope: doc?.keyScope.view ?? .empty, menu: AppDelegate.shared?.menuActions ?? []) { self?.run($0) }
             }
         }
         overlay.frame = content.bounds
@@ -405,6 +418,7 @@ final class EmptyView: NSView {
             case .pickTab: onPick?(.tabs)
             case .pickRecent: onPick?(.recent)
             case .pickPlace: onPick?(.places)
+            case .pickCommand: onPick?(.commands)
             case .help: onHelp?()
             case .closeTab: onClose?()
             default: return false
