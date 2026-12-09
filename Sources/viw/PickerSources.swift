@@ -164,6 +164,43 @@ enum PickerSources {
     /// For a view that has nowhere to go.
     static func nothing(_ message: String) -> PickerSource { list(prompt: message, emptyMessage: message, []) }
 
+    /// The actions run from the palette lately, newest first (while viw runs).
+    private(set) static var recentCommands: [KeyAction] = []
+
+    static func noteCommand(_ action: KeyAction) {
+        recentCommands.removeAll { $0 == action }
+        recentCommands.insert(action, at: 0)
+    }
+
+    /// What viw can do where the reader is, by the action's name (as the config has it) and
+    /// what the help says about it, with its key: the entries of `sections` (the view's own
+    /// first, read in `scope`), then what only the menu bar has. A section about a state the
+    /// view is not in (a table's visual mode, its pane) is left out: the action would do
+    /// nothing, and its wording would stand for the shared one. An action is listed once,
+    /// and those run lately come first.
+    static func commands(sections: [KeyHelp.Section], scope: KeyScope, menu: [(action: KeyAction, title: String)],
+                         bindings: KeyBindings = .shared, run: @escaping (KeyAction) -> Void) -> PickerSource {
+        var listed: Set<KeyAction> = []
+        var items: [PickerItem] = []
+        func add(_ action: KeyAction, _ what: String, in scope: KeyScope) {
+            guard listed.insert(action).inserted else { return }
+            let key = (bindings.keys(for: action, scope: scope).first ?? bindings.menuKey(for: action).map { [$0] } ?? []).map(\.display).joined()
+            items.append(PickerItem(text: "\(action.rawValue) — \(what)", detail: key,
+                                    priority: recentCommands.firstIndex(of: action) ?? Int.max) { _ in
+                noteCommand(action)
+                run(action)
+            })
+        }
+        for section in sections where section.scope.map(scope.chain.contains) ?? true {
+            // A line of the help about two actions ("Line down / up") stands after each: the name says which.
+            for entry in section.entries {
+                for action in entry.actions { add(action, entry.action, in: section.scope ?? scope) }
+            }
+        }
+        for (action, title) in menu { add(action, title.replacingOccurrences(of: "…", with: ""), in: .menu) }
+        return list(prompt: "Run a command", verb: "run", emptyMessage: "No commands", items)
+    }
+
     /// The open tabs of a window, in their order.
     static func tabs(_ tabs: [(title: String, directory: String)], select: @escaping (Int) -> Void) -> PickerSource {
         PickerSource(prompt: "Go to a tab", emptyMessage: "No tabs") {

@@ -111,9 +111,9 @@ enum FoldAction {
 
 /// What a picker lists. One picker has them all: the first character of its input says
 /// which (`@` the tabs, `!` the files opened lately, `#` the places in the document on show:
-/// headings, sheets, pages, entries), and with none of them it is the files.
+/// headings, sheets, pages, entries, `>` what viw can do), and with none of them it is the files.
 enum PickerKind: CaseIterable {
-    case files, tabs, recent, places
+    case files, tabs, recent, places, commands
 
     /// What the input starts with for this one; nil for the one that needs nothing.
     var prefix: Character? {
@@ -122,6 +122,7 @@ enum PickerKind: CaseIterable {
         case .tabs: return "@"
         case .recent: return "!"
         case .places: return "#"
+        case .commands: return ">"
         }
     }
 
@@ -132,6 +133,7 @@ enum PickerKind: CaseIterable {
         case .tabs: return "tabs"
         case .recent: return "recent files"
         case .places: return "places in this document"
+        case .commands: return "commands"
         }
     }
 

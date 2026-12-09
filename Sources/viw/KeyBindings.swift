@@ -428,6 +428,7 @@ enum KeyAction: String, CaseIterable {
     case pickTab = "pick-tab"
     case pickRecent = "pick-recent"
     case pickPlace = "pick-place"
+    case pickCommand = "pick-command"
     // … and the keys inside one, where the letters go to the input.
     case nextItem = "next-item"
     case previousItem = "previous-item"
@@ -439,7 +440,7 @@ enum KeyAction: String, CaseIterable {
 
     static let menuOnly: Set<KeyAction> = [.newWindow, .newTab, .revealInFinder, .closeWindow, .selectAll, .findBar, .useSelectionForFind, .fullScreen, .minimize, .hide, .quit]
     static let ofHelp: Set<KeyAction> = [.scrollDown, .scrollUp, .halfPageDown, .halfPageUp, .pageDown, .pageUp, .goTop, .goBottom, .filter, .close, .back]
-    static let ofEmptyWindow: Set<KeyAction> = [.open, .pickFile, .pickTab, .pickRecent, .pickPlace, .help, .closeTab]
+    static let ofEmptyWindow: Set<KeyAction> = [.open, .pickFile, .pickTab, .pickRecent, .pickPlace, .pickCommand, .help, .closeTab]
     static let ofPicker: Set<KeyAction> = [.nextItem, .previousItem, .pageDown, .pageUp, .accept, .acceptNewTab, .clearInput, .close]
     /// Only an overlay does these: not a document, not the menu.
     private static let overlayOnly: Set<KeyAction> = [.nextItem, .previousItem, .accept, .acceptNewTab, .clearInput, .close]
@@ -546,6 +547,7 @@ enum KeyAction: String, CaseIterable {
         case .pickTab: c.pick(.tabs)
         case .pickRecent: c.pick(.recent)
         case .pickPlace: c.pick(.places)
+        case .pickCommand: c.pick(.commands)
         case .newWindow, .newTab, .revealInFinder, .closeWindow, .selectAll, .findBar, .useSelectionForFind, .fullScreen, .minimize, .hide, .quit, .close,
              .nextItem, .previousItem, .accept, .acceptNewTab, .clearInput:
             return false // not a document's: the menu item or the overlay does it
