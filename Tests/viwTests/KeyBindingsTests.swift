@@ -275,6 +275,7 @@ import Testing
         #expect(action("<up>") == .previousItem && action("⌃p") == .previousItem && action("⌃k") == .previousItem)
         #expect(action("<enter>") == .accept && action("⌃t") == .acceptNewTab)
         #expect(action("<esc>") == .close && action("⌃c") == .close && action("⌃u") == .clearInput)
+        #expect(action("⌃.") == .togglePreview && action("⌃f") == .previewDown && action("⌃b") == .previewUp)
         #expect(action("j") == nil && action("q") == nil)                    // letters type; the documents' keys are not its keys
         // `:` opens it in every view and in an empty window; nothing of it is on ⌘ unless the config says so.
         #expect(type(":", b) == ["pick files"])

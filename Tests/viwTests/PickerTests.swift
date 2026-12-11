@@ -149,6 +149,57 @@ import Testing
     }
 }
 
+/// The file beside the list.
+@Suite @MainActor struct PickerPreviewTests {
+    private static var repository: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    @Test func showsAFileAsATabWould() throws {
+        let repo = Self.repository
+        let pane = PickerPreview(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        pane.show(repo.appendingPathComponent("examples/sample.md"))
+        #expect(pane.subviews.contains { $0 is NSScrollView || !$0.subviews.isEmpty })
+        if case .markdown? = pane.shownKind {} else { Issue.record("not shown as Markdown") }
+        pane.show(repo.appendingPathComponent("examples/sample.csv"))
+        if case .table? = pane.shownKind {} else { Issue.record("not shown as a table") }
+        pane.scroll(1)                                                          // nothing to see here, but it must not trap
+        // Clicks go through it: the keyboard stays in the input.
+        #expect(pane.hitTest(NSPoint(x: 100, y: 100)) == nil)
+        // What cannot be shown says why, and nothing is left of the file before.
+        pane.show(repo.appendingPathComponent("examples/gone.md"))
+        #expect(pane.shownKind == nil && pane.messageText == "No such file")
+        pane.show(nil)
+        #expect(pane.file == nil && pane.messageText.isEmpty)
+    }
+
+    @Test func largeTextIsNotRead() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("viw-preview-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let big = dir.appendingPathComponent("big.csv"), image = dir.appendingPathComponent("big.png"), small = dir.appendingPathComponent("small.md")
+        let bytes = Data(count: PickerPreview.sizeLimit + 1)
+        try bytes.write(to: big)
+        try bytes.write(to: image)
+        try "x".write(to: small, atomically: true, encoding: .utf8)
+        #expect(PickerPreview.refusal(for: big) == "Too large to preview")
+        #expect(PickerPreview.refusal(for: image) == nil)                       // decoded at the size it is shown
+        #expect(PickerPreview.refusal(for: small) == nil)
+        #expect(PickerPreview.refusal(for: dir) == "No such file")              // a directory is not a file to show
+    }
+
+    @Test func onlyFileListsHaveOne() async {
+        let repo = Self.repository
+        let files = PickerSources.files(root: repo.appendingPathComponent("examples")) { _, _ in }
+        var first: PickerItem?
+        for await batch in files.items() where first == nil { first = batch.first }
+        #expect(files.previews && first?.file != nil)
+        #expect(PickerSources.recent([repo.appendingPathComponent("README.md")]) { _, _ in }.previews)
+        #expect(!PickerSources.tabs([("a.md", "~")]) { _ in }.previews)
+        #expect(!PickerSources.commands(sections: [], scope: .all, menu: []) { _ in }.previews)
+    }
+}
+
 /// What `#` lists in each kind of view (the places a picker can go to in the document).
 @Suite @MainActor struct PickerPlacesTests {
     private func example(_ name: String) -> Source {

@@ -208,6 +208,9 @@ ctrl-t = "accept-new-tab"
 "ctrl-[" = "close"
 ctrl-c = "close"
 ctrl-u = "clear-input"
+"ctrl-." = "toggle-preview"
+ctrl-f = "preview-down"
+ctrl-b = "preview-up"
 
 [keys.table.visual]
 m = "copy-markdown"

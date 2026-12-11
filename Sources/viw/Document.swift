@@ -293,6 +293,11 @@ final class DocumentController: NSObject, ViewerCommands {
     }
 
     /// Which `DocumentView` draws `kind`; the same class is reused across loads.
+    /// A view for `source` as a new tab would get it (the picker's preview shows a file in one).
+    static func makeView(for source: Source, kind: FileKind) -> DocumentView {
+        (kind.isJSON && JSONSource.read(source, kind) != nil ? JSONDocumentView.self : viewType(for: kind)).init()
+    }
+
     private static func viewType(for kind: FileKind) -> DocumentView.Type {
         switch kind {
         case .table, .workbook, .database: return TableDocumentView.self

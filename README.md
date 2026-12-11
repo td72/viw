@@ -220,6 +220,10 @@ with `@` for the open tabs or `!` for the files opened lately instead (the foote
 prefixes). `pick-tab` and `pick-recent` open it with the prefix already there; they have no key until the config gives
 them one, and neither does the menu (File › Open Quickly…, Open Recent…, Window › Go to Tab…).
 
+Beside the list of files the picker shows the selected one, drawn as a tab would draw it (Markdown rendered, code
+highlighted, a table as a grid, an image, a PDF), when the window is at least 900 points wide. `⌃.` hides it and
+shows it again (remembered), `⌃F` / `⌃B` scroll it. Text and tables over 2 MB are not read for it.
+
 `#` lists the places in the document on show, and `gO` opens the picker with it: the headings of a Markdown document
 (each with the ones above it, `Install › Homebrew`; the text follows the selection, and Esc brings it back), the
 sheets of a workbook, the tables of a database, the pages of a PDF (its bookmarks first) or of a draw.io file, the
